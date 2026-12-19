@@ -71,6 +71,9 @@ class Tests(unittest.TestCase):
                     f"POST {path} HTTP/1.0\r\nHost: localhost:8080\r\nContent-Type: application/json\r\nContent-Length: {len(body)}\r\n\r\n"
                 ).encode() + body
 
+            def settimeout(self, seconds):
+                self.timeout = seconds
+
             def makefile(self, *args):
                 return io.BytesIO(self.request)
 
@@ -84,6 +87,8 @@ class Tests(unittest.TestCase):
 
         def invoke(args, input, **kwargs):
             self.assertIn("--no-sign-request", args)
+            self.assertEqual(kwargs["env"]["AWS_CONFIG_FILE"], "/dev/null")
+            self.assertNotIn("AWS_PROFILE",kwargs["env"])
             response = post(
                 app.runtime, "/2015-03-31/functions/festishield/invocations", input
             )
