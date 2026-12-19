@@ -9,13 +9,15 @@ A winter sale refund promises you ₹499. A second message contains a QR code fo
 - See which words triggered a warning and what to check before acting.
 - Send your family an English and Hindi advice card without forwarding the suspicious message.
 
-[Watch the 2:51 demo](docs/FestiShield.mp4) · [Take the five-minute tour](#a-five-minute-tour) · [Check the evidence](#whats-built) · [Read the limits](#known-limits)
+[Watch the 2:41 captioned demo](docs/FestiShield.mp4) · [English subtitles](docs/FestiShield.srt) · [Take the five-minute tour](#a-five-minute-tour) · [Check the evidence](#whats-built) · [Read the limits](#known-limits)
 
 ![Two arrows show the promised ₹499 coming to you and the actual UPI request sending ₹499 to the payee](docs/linked.webp)
 
 ---
 
 ## Quick start
+
+**Try the refund without Docker or an AWS account.** From the repository root, run `python3 app.py --lite` with Python 3.11 or newer. On Windows use `py app.py --lite`. Open [the local scanner](http://127.0.0.1:8080/) and choose **Try the ₹499 refund**. This mode runs the same detector and comparison logic using the standard library. Paste text or a decoded UPI request. Image reading and private watch are off. Stop it with Ctrl+C before starting the full app.
 
 For the full app, use Linux with Python 3.11+, AWS CLI v2, Docker Engine with Compose v2, Tesseract with English data and ZBar (`zbarimg`). The host must be able to reach the Docker bridge. On Arch, the image packages are `tesseract`, `tesseract-data-eng` and `zbar`.
 
@@ -139,7 +141,7 @@ The following captures come from the running app. [See the phone layout](docs/mo
 1. Tesseract reads screenshots and ZBar decodes QR codes locally. PNG, JPEG and WebP images can be up to 6 MB and 12 megapixels. Correct the extracted text before submitting.
 2. The browser sends up to 4,000 characters in total to the loopback server. The AWS CLI invokes the packaged handler once for the whole check.
 3. The handler checks for credential requests, suspicious payments, time pressure and other clues. It parses payment fields and link hosts without visiting the destinations.
-4. For related items, the result takes the highest individual or comparison warning. The direction diagram shows the first recognized credit and first valid payment request.
+4. For related items, the result takes the highest individual or comparison warning. The direction diagram requires one matching amount between a pending credit and a valid request, without a conflicting address or recognized unrelated payment note. When several pairs fit, or none does, the app asks you to check the items. A matching price alone cannot establish that two messages are related.
 
 ```mermaid
 flowchart LR
@@ -210,7 +212,7 @@ python -m unittest -v
 python evaluate.py
 ```
 
-The 42 unit tests include an HTTP check, packaging with the AWS CLI and execution of the extracted handler. The [44 synthetic scenarios](scenarios.json) helped tune the rules. The baseline missed five expected high warnings and raised ten extra ones. All 44 now match the expected high or below-high group.
+The 49 unit tests include an HTTP check, packaging with the AWS CLI and execution of the extracted handler. The [44 synthetic scenarios](scenarios.json) helped tune the rules. The baseline missed five expected high warnings and raised ten extra ones. Case 38 now expects review because the refund has no stated amount. The earlier baseline used the original label. [Refund tests](test_refund_flow.py) cover receipts, future credits, shared safety advice and competing QR requests.
 
 ### Browser and database checks
 
@@ -256,7 +258,7 @@ These checks cover known advisories and configured rules. Keep image decoders up
 <details>
 <summary>Rebuild the narrated demo</summary>
 
-Install Piper TTS 1.9.2 and FFmpeg with libx264. Place the [LJ Speech medium voice](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium) and its adjacent configuration together. After the browser captures above, run
+Install Piper TTS 1.9.2 and FFmpeg with libx264. Place the [LJ Speech medium voice](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium) and its adjacent configuration together. With the full local stack running, record the demo in a fresh browser profile. These commands write FestiShield.mp4 with visible captions and FestiShield.srt in the project root.
 
 ```bash
 node record.cjs captures
@@ -293,6 +295,7 @@ docs/                     Demo, screenshots and evaluation reports
 
 | Document | What's in it |
 |---|---|
+| [Two-person observation sheet](docs/OBSERVATION.md) | Uncoached first-use task and blank recording sheet |
 | [Submission checklist](SUBMISSION.md) | Winter Hacks writeup, eligibility and judging walkthrough |
 | [Multilingual evaluation](docs/MULTILINGUAL.md) | Training, holdout filtering, errors and reproduction steps |
 | [External SMS benchmark](docs/BENCHMARK.md) | Earlier dataset results and limitations |
