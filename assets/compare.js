@@ -7,6 +7,12 @@
       "upi://pay?pa=winter@ybl&pn=Winter%20Desk&am=499&cu=INR",
     ],
     [
+      "A replacement QR",
+      "Same winter market stall, different payment details",
+      "upi://pay?pa=market@ybl&pn=Winter%20Market&am=450&cu=INR",
+      "upi://pay?pa=other@ybl&pn=Winter%20Market&am=4500&cu=INR",
+    ],
+    [
       "A changed price",
       "The seller quotes one amount and requests another",
       "Your scarf costs ₹250. Our address is shop@ybl.",
@@ -261,6 +267,32 @@
       $("caseVerdict").append(flow);
       iconize();
     }
+    if (r.changes?.pa || r.changes?.am) {
+      const table = node("table", "");
+      table.className = "payments";
+      table.createCaption().textContent = "Payment requests";
+      const header = table.createTHead().insertRow();
+      for (const label of ["Item", "UPI address", "Amount"]) {
+        const th = node("th", label);
+        th.scope = "col";
+        header.append(th);
+      }
+      const rows = table.createTBody();
+      r.items.forEach(({ payment }, index) => {
+        if (!payment?.pa) return;
+        const row = rows.insertRow();
+        const th = node("th", String(index + 1));
+        th.scope = "row";
+        row.append(th);
+        for (const key of ["pa", "am"]) {
+          const cell = row.insertCell();
+          cell.textContent = key === "pa" ? payment.pa :
+            payment.am ? "₹" + payment.am : "Unspecified";
+          if (r.changes[key]) cell.className = "differs";
+        }
+      });
+      $("caseVerdict").append(table);
+    }
     const out = [
       "FestiShield · Combined check",
       new Date().toISOString(),
@@ -275,7 +307,7 @@
         node("small", refs),
         node(
           "h3",
-          idx === 0 && f.severity === 2
+          idx === 0 && r.flow
             ? "Money would go out of your account"
             : f.title,
         ),

@@ -1266,3 +1266,30 @@ label[for="incident"] {
     font-size: 13px;
   }
 }
+.payments {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin: 16px 0;
+  font-size: clamp(13px, 2vw, 16px);
+  text-align: left;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.payments caption {
+  text-align: left;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.payments th:first-child {
+  width: 20%;
+}
+.payments td, .payments th {
+  padding: 9px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.payments .differs {
+  background: #fff2ea;
+  color: #832e16;
+  font-weight: 700;
+}

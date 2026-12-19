@@ -42,6 +42,7 @@ const { AxeBuilder } = require("@axe-core/playwright");
             "parcel",
             "linked",
             "refundCard",
+            "replacement",
             "compare",
             "help",
             "repeat",
@@ -245,6 +246,38 @@ im.save('${temp}/image.png')`,
       assert.doesNotMatch(card, /499|@|winter|upi:\/\//i);
       await snap("refundCard");
       await click("#close");
+      await click("#editCase");
+      await click("#eraseCase");
+      await click("#exitCase");
+      await click("#compare");
+      if (width === 1440) {
+        for (const [i, query] of ["pa=market@ybl&am=450", "pa=other@ybl&am=4500"].entries()) {
+          const file = temp + "/payment" + i + ".png";
+          const uri = "upi://pay?" + query + "&pn=Winter%20Market&cu=INR";
+          execFileSync("qrencode", ["-s", "10", "-o", file, uri]);
+          const source = page.locator("#sources .source").nth(i);
+          await source.locator("input").last().setInputFiles(file);
+          await page.waitForFunction(
+            ({ i, uri }) => document.querySelectorAll("#sources textarea")[i].value === uri,
+            { i, uri },
+          );
+        }
+      } else {
+        await page.getByText("A replacement QR", { exact: true }).click();
+      }
+      await click("#runCase");
+      await page.locator(".payments").waitFor();
+      await snap("replacement");
+      assert.equal(await page.innerText("#caseVerdict h3"), "High risk");
+      assert.deepEqual(await page.locator(".payments .differs").allTextContents(),
+        ["market@ybl", "₹450", "other@ybl", "₹4500"]);
+      assert.equal(await page.isVisible("#caseFamily"), false);
+      const [privateFile] = await Promise.all([
+        page.waitForEvent("download"), click("#saveSummary"),
+      ]);
+      const body = fs.readFileSync(await privateFile.path(), "utf8");
+      assert.match(body, /Recipient and amount differ/);
+      assert.doesNotMatch(body, /@|₹|Winter Market|upi:\/\//i);
       await click("#editCase");
       await click("#eraseCase");
       await click("#exitCase");
