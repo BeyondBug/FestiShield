@@ -155,6 +155,7 @@ function back(clear = false) {
 $("back").onclick = () => back();
 $("again").onclick = () => back(true);
 function loadExample(key) {
+  if (!$("case").hidden) window.exitComparison();
   if ($("modal").open) $("modal").close();
   back();
   msg.value = examples[key];

@@ -863,3 +863,194 @@ mark {
     font-size: 18px;
   }
 }
+.compareLaunch {
+  width: 100%;
+  padding: 14px 25px;
+  text-align: left;
+  color: var(--blue);
+  font-size: 15px;
+  background: #f0f5ff;
+  border-top: 1px solid #dbe6fc;
+  gap: 12px;
+}
+.compareLaunch:hover {
+  background: #e6efff;
+}
+.compareLaunch small {
+  display: block;
+  font-weight: 450;
+  font-size: 13px;
+  color: #495f7d;
+}
+.compareLaunch i:last-child {
+  margin-left: auto;
+}
+#fromReport {
+  margin: 12px 0 18px;
+}
+#case {
+  grid-column: 1/-1;
+  scroll-margin-top: 20px;
+}
+#case h2 {
+  font-size: 25px;
+  letter-spacing: -0.8px;
+}
+.caseGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  gap: 40px;
+}
+.casePanel {
+  padding: 26px;
+  scroll-margin: 18px;
+  overflow-wrap: anywhere;
+}
+.casePanel p,
+.caseSamples p {
+  color: var(--muted);
+  margin: 6px 0 16px;
+}
+.caseBar,
+#singleItems summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+#case > .caseBar {
+  margin-bottom: 18px;
+}
+#caseEditor .caseBar {
+  margin-top: 17px;
+}
+#caseCount,
+#casePrivacy {
+  font-size: 14px;
+  color: var(--muted);
+}
+#casePrivacy {
+  max-width: 290px;
+}
+.source {
+  border: 1px solid #c4d3e9;
+  border-radius: 12px;
+  padding: 15px;
+  margin-top: 14px;
+}
+#caseEditor .source .caseBar {
+  margin: 0 0 8px;
+}
+.source label {
+  font-weight: 700;
+  font-size: 14px;
+}
+.source textarea {
+  font-size: 16px;
+  height: 70px;
+}
+.source textarea:focus {
+  outline: 2px solid #729cf0;
+  outline-offset: 2px;
+}
+.source .row {
+  margin-top: 10px;
+  gap: 17px;
+}
+.source button {
+  font-size: 14px;
+  color: var(--blue);
+}
+.source i {
+  width: 16px;
+  height: 16px;
+}
+#caseNotice:not(:empty) {
+  padding: 10px 0;
+  color: #904816;
+}
+#caseExamples button {
+  display: block;
+  width: 100%;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  padding: 16px 0;
+}
+#caseExamples span {
+  display: block;
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 400;
+  margin-top: 4px;
+}
+#caseVerdict {
+  margin: 14px 0 18px;
+}
+#caseVerdict h3 {
+  font-size: 36px;
+  letter-spacing: -1px;
+}
+[data-level="High risk"] {
+  color: #b03c21;
+}
+[data-level="Review carefully"] {
+  color: #905006;
+}
+[data-level="Few indicators"] {
+  color: #105849;
+}
+.finding,
+#shared p {
+  padding: 15px 18px;
+  background: #f0f5ff;
+  border-left: 3px solid var(--blue);
+  margin-bottom: 16px;
+}
+.finding small {
+  font-weight: 700;
+  color: var(--blue);
+}
+.finding p {
+  margin-bottom: 0;
+}
+#singleItems {
+  margin: 12px 0 22px;
+  border-bottom: 1px solid var(--line);
+}
+#singleItems summary {
+  cursor: pointer;
+  justify-content: start;
+}
+#singleItems summary span {
+  margin-left: auto;
+}
+#singleItems summary:after {
+  content: "+";
+  font-size: 20px;
+}
+#singleItems details[open] summary:after {
+  content: "−";
+}
+@media (max-width: 820px) {
+  .caseGrid {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+  .casePanel {
+    padding: 17px;
+  }
+  .compareLaunch {
+    padding: 12px 14px;
+  }
+  #case h2 {
+    font-size: 21px;
+  }
+  #singleItems summary {
+    gap: 7px;
+    font-size: 14px;
+  }
+  #singleItems summary span {
+    margin-left: 0;
+  }
+}

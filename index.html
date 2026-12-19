@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="/assets/style.css" />
     <link rel="icon" href="/assets/emblem.svg" />
     <script defer src="/assets/app.js"></script>
+    <script defer src="/assets/compare.js"></script>
   </head>
   <body data-runtime="LOCAL MODE">
     <header>
@@ -92,6 +93,13 @@
               ><span>or drop it here · PNG, JPG or WebP up to 6 MB</span>
             </button>
           </div>
+          <button class="compareLaunch" id="compare">
+            <i data-i="link"></i
+            ><span
+              >Check related messages
+              <small>Compare a text with a QR code or follow-up</small></span
+            ><i data-i="arrow-right"></i>
+          </button>
           <div id="notice" role="status"></div>
           <div class="actions">
             <span class="muted"
@@ -121,6 +129,9 @@
               <h2 id="level"></h2>
               <p id="step"></p>
               <div id="details"></div>
+              <button class="link" id="fromReport">
+                <i data-i="link"></i>Compare with another item
+              </button>
               <div id="links"></div>
               <div class="row">
                 <button class="outline" id="family">
@@ -143,6 +154,66 @@
               <p class="fine" id="model"></p>
             </div>
           </div>
+        </section>
+        <section id="case" hidden aria-label="Related messages">
+          <div class="caseBar">
+            <button id="exitCase">
+              <i data-i="arrow-left"></i>Single check</button
+            ><button id="eraseCase">Clear all<i data-i="trash-2"></i></button>
+          </div>
+          <div id="caseEditor">
+            <div class="caseGrid">
+              <section class="card casePanel">
+                <h2>Check related messages</h2>
+                <p>
+                  Combine the original offer, follow-up texts or a payment QR.
+                  Review extracted text before checking.
+                </p>
+                <div id="sources"></div>
+                <div class="caseBar">
+                  <button class="link" id="addItem">+ Add item</button
+                  ><span id="caseCount"></span>
+                </div>
+                <div id="caseNotice" role="status"></div>
+                <div class="caseBar">
+                  <span id="casePrivacy"></span
+                  ><button id="runCase" class="primary">
+                    <i data-i="scan-line"></i>Compare items
+                  </button>
+                </div>
+              </section>
+              <aside class="caseSamples">
+                <h2>Try a case</h2>
+                <p>
+                  Load a fictional conversation to see what changes across
+                  messages.
+                </p>
+                <div id="caseExamples"></div>
+              </aside>
+            </div>
+          </div>
+          <section id="caseResults" class="card casePanel" tabindex="-1" hidden>
+            <div class="caseBar">
+              <h2>Combined check</h2>
+              <button class="outline" id="editCase">Edit items</button>
+            </div>
+            <div id="caseVerdict"></div>
+            <div id="findings"></div>
+            <div id="shared"></div>
+            <h3>Inspect each item</h3>
+            <div id="singleItems"></div>
+            <div class="caseBar">
+              <button class="outline" id="saveSummary">
+                <i data-i="download"></i>Save private summary</button
+              ><button class="link" id="caseHelp">
+                Already acted? Get help <i data-i="arrow-up-right"></i>
+              </button>
+            </div>
+            <p class="fine">
+              The summary excludes the original messages, amounts, names, links
+              and payment addresses. It is not a fraud report.
+            </p>
+          </section>
         </section>
         <section id="samples">
           <h2>Sample inbox</h2>
