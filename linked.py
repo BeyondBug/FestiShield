@@ -2,9 +2,10 @@
 
 from collections import defaultdict
 from decimal import Decimal
+from urllib.parse import parse_qs
 import re
 import unicodedata
-from detector import scan, credit_claim
+from detector import scan, credit_context
 
 LEVELS = ("Few indicators", "Review carefully", "High risk")
 AMOUNT = re.compile(r"(?:₹|\brs\.?|\binr)\s*(\d[\d,]*(?:\.\d{1,2})?)(?!\d|\.\d)", re.I)
@@ -50,19 +51,44 @@ def compare(messages):
         claims[i] = handles
         for handle in handles:
             index["UPI address", handle].add(i)
-        if credit_claim(value):
+        credit = credit_context(value)
+        if credit:
             credits.append(i)
+            value = credit
         amounts[i] = set(
             Decimal(x.replace(",", ""))
             for x in AMOUNT.findall(value) + RUPEES.findall(value)
             if len(x) < 20
         )
-    if credits and payments:
+    # Only draw one direction diagram when exactly one pair is supported.
+    pairs = []
+    for i in credits:
+        for p in payments:
+            req = items[p - 1]["payment"]
+            query = parse_qs(messages[p - 1].partition("?")[2])
+            note_text = " ".join(query.get("tn", []))
+            if re.search(r"\b(?:invoice|rent|groceries|lunch|dinner|utility bill)\b", note_text, re.I):
+                continue
+            if claims[i] and claims[i] != {req["pa"].casefold()}:
+                continue
+            if len(amounts[i]) == 1 and req["am"] and Decimal(req["am"]) in amounts[i]:
+                pairs.append((i, p))
+    flow = None
+    if len(pairs) == 1:
+        incoming, outgoing = pairs[0]
+        flow = dict(incoming=incoming, outgoing=outgoing,
+                    promised=str(next(iter(amounts[incoming]))),
+                    requested=items[outgoing - 1]["payment"]["am"])
         note(
-            "A promised credit leads to a payment",
-            "One item mentions money coming in. The UPI request would send money out if approved. Do not approve it to receive a refund.",
-            credits + payments,
-            2,
+            "A promised credit matches a payment amount",
+            "If this QR was sent for the refund, approving it would send money out. A matching amount cannot verify the sender. Do not pay to receive money.",
+            [incoming, outgoing], 2,
+        )
+    elif credits and payments:
+        note(
+            "Which payment belongs to this refund?",
+            "There is no unique match. Edit the items and keep only the related request. Never approve a payment to receive a refund.",
+            credits + payments, 1,
         )
     changes = {}
     requests = [items[i - 1]["payment"] for i in payments]
@@ -71,9 +97,10 @@ def compare(messages):
         prices = {Decimal(q["am"]) if q["am"] else None for q in requests}
         if len(recipients) > 1 or len(prices) > 1:
             changes = dict(pa=len(recipients) > 1, am=len(prices) > 1)
-            both = changes["pa"] and changes["am"]
+            names = {q["pn"].strip().casefold() for q in requests}
+            both = changes["pa"] and changes["am"] and len(names) == 1 and "" not in names and not credits
             note(
-                "Recipient and amount differ" if both else
+                "Recipient and amount differ" if changes["pa"] and changes["am"] else
                 "Payment recipients differ" if changes["pa"] else "Payment amounts differ",
                 "If these requests are for the same purchase, pause. Confirm the amount and bank-verified recipient in your payment app. A label in a QR code cannot verify the seller.",
                 payments,
@@ -84,7 +111,7 @@ def compare(messages):
         if payment["am"]:
             price = Decimal(payment["am"])
             for i, values in amounts.items():
-                if len(values) == 1 and price not in values:
+                if i not in credits and len(values) == 1 and price not in values:
                     note(
                         "Different amounts",
                         f"Item {i} mentions ₹{next(iter(values))}. Item {p} requests ₹{price}. Check the amount with the sender independently.",
@@ -114,17 +141,6 @@ def compare(messages):
     rank = max(
         [LEVELS.index(i["level"]) for i in items] + [f["severity"] for f in findings]
     )
-    flow = None
-    if payments and credits:
-        incoming = credits[0]
-        outgoing = payments[0]
-        stated = amounts[incoming]
-        flow = {
-            "incoming": incoming,
-            "outgoing": outgoing,
-            "promised": str(next(iter(stated))) if len(stated) == 1 else None,
-            "requested": items[outgoing - 1]["payment"]["am"] or None,
-        }
     return dict(
         items=items,
         level=LEVELS[rank],

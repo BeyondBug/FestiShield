@@ -47,6 +47,12 @@ class RefundFlow(unittest.TestCase):
         self.assertIsNone(result["flow"])
         self.assertEqual(result["level"], "Review carefully")
         self.assertIsNone(compare(["Refund ₹499 to shop@ybl", QR])["flow"])
+        for msg, request in [
+            ("Your refund is pending", OTHER),
+            ("Your refund of ₹499 is pending", QR + "&tn=Invoice%204"),
+            ("Your refund of ₹499 is pending", "upi://pay?pa=shop@ybl"),
+        ]:
+            self.assertIsNone(compare([msg, request])["flow"])
 
     def test_multiple_requests(self):
         r = compare(["Refund ₹499 pending", OTHER, QR])
