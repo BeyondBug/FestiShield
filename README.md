@@ -17,7 +17,7 @@ python -m pip install -r requirements.txt
 python local_stack.py
 ```
 
-Open [FestiShield](http://127.0.0.1:8080/). Pick Parcel delivery and check the message, then compare Routine text. Try a screenshot, review the extracted text and scan it. Upload a payment QR to read the requested amount and recipient without opening a payment app. Choose Family card on a result to download bilingual advice. Stop the UI with Ctrl+C and stop the local containers with docker compose down. The named volume persists. To try the scanner without Docker, run python app.py instead. The lightweight fallback does not offer private watch.
+Open [FestiShield](http://127.0.0.1:8080/). Select **Try the ₹499 refund** in Sample inbox. Follow the two arrows, inspect each item and open **Family card** for a bilingual warning that excludes payment details. For a single message, pick Parcel delivery and check the message, then compare Routine text. Try a screenshot, review the extracted text and scan it. Upload a payment QR to read the requested amount and recipient without opening a payment app. Choose Family card on a result to download bilingual advice. Stop the UI with Ctrl+C and stop the local containers with docker compose down. The named volume persists. To try the scanner without Docker, run python app.py instead. The lightweight fallback does not offer private watch.
 
 For a text-only check with the Python standard library, run
 
@@ -106,6 +106,8 @@ To reproduce, install requirements-train.txt in a separate environment and run p
 
 ## Test and rebuild
 
+Run `python evaluate.py` to check 44 synthetic situations across 36 single messages and eight comparisons. The [original cases](scenarios.json) were committed at 58666d9 before adjusting the rules. The baseline missed five of 21 expected high warnings and raised ten extra high warnings on the other 23 cases. The revised handler matches all 44 expectations in both the package and the local AWS runtime. The test combines Review carefully and Few indicators into one group. These cases guided tuning and cannot estimate real-world accuracy.
+
 Run python -m unittest -v for 21 checks including an in-memory HTTP test, a real AWS CLI packaging run and execution of the extracted handler. For browser checks, leave the local server running. Use Node 22.12+, Chromium, qrencode, and a system installation of Noto Sans Regular. Set CHROMIUM if the executable is outside /usr/bin/chromium.
 
 ```sh
@@ -114,9 +116,9 @@ docker compose exec -T retention python - < verify_local.py
 REQUIRE_AWS_LOCAL=1 CAPTURE=captures npm test
 ```
 
-Playwright checks 320, 390, 768 and 1440 pixel layouts, download and clipboard behavior, sample results, dialogs, screenshot extraction and a generated UPI QR. Axe checks seven desktop views including the local health panel and repeated destination. The Docker integration test checks actual conditional writes, browser isolation, schema, expiration, removal and cleanup. Automated checks do not replace user testing.
+Playwright checks 320, 390, 768 and 1440 pixel layouts, download and clipboard behavior, sample results, dialogs, screenshot extraction and a generated UPI QR. Axe checks eight desktop views including the local health panel and repeated destination. The Docker integration test checks actual conditional writes, browser isolation, schema, expiration, removal and cleanup. Automated checks do not replace user testing.
 
-For the narrated demo install Piper TTS 1.9.2 and FFmpeg with libx264, place [LJ Speech medium](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium) and its adjacent .onnx.json configuration together, then run python demo.py captures /path/to/en_US-ljspeech-medium.onnx. The walkthrough combines browser captures, local AWS tooling output and synthesized narration.
+For the narrated demo install Piper TTS 1.9.2 and FFmpeg with libx264, place [LJ Speech medium](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium) and its adjacent .onnx.json configuration together, then run `node record.cjs captures` to capture the refund interaction followed by python demo.py captures /path/to/en_US-ljspeech-medium.onnx. The walkthrough combines browser captures, local AWS tooling output and synthesized narration.
 
 ## Development checks
 
