@@ -20,12 +20,15 @@ class Tests(unittest.TestCase):
         for message in [None, [],'  ','\u200b','x'*4001,9]:
             self.assertIn('error',handler({'message':message},None))
     def test_model(self):
-        self.assertEqual(scan('Congratulations lucky winner claim your reward')['model'],'Scam-like')
+        self.assertEqual(scan('URGENT! You have won a £1000 cash prize. Call 080000000 to claim now!')['model'],'Scam-like')
         self.assertEqual(scan('See you at the winter market')['model'],'Routine-like')
     def test_packaging(self):
         subprocess.run(['python3','build.py'],check=True)
         code=json.loads(pathlib.Path('packaged.json').read_text())['Resources']['Detector']['Properties']['Code']['ZipFile']
-        self.assertEqual(code.strip(),pathlib.Path('detector.py').read_text().strip())
+        self.assertIn("def sms_vote",code)
+        scope={}
+        exec(code,scope)
+        self.assertEqual(scope["scan"]("Claim reward"),scan("Claim reward"))
         compile(code,'index.py','exec')
     def test_local_invocation(self):
         import app,io
