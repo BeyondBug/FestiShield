@@ -57,7 +57,12 @@ class Tests(unittest.TestCase):
         self.assertIn("def sms_vote", code)
         scope = {}
         exec(code, scope)
+        from evaluate import run
+
+        self.assertEqual(run(scope["handler"])[1], [])
         self.assertEqual(scope["scan"]("Claim reward"), scan("Claim reward"))
+        pair = {"messages": ["Winter cashback ₹99", "upi://pay?pa=demo@ybl&am=99"]}
+        self.assertEqual(scope["handler"](pair, None), handler(pair, None))
         compile(code, "index.py", "exec")
 
     def test_local_invocation(self):
@@ -70,6 +75,9 @@ class Tests(unittest.TestCase):
                 self.request = (
                     f"POST {path} HTTP/1.0\r\nHost: localhost:8080\r\nContent-Type: application/json\r\nContent-Length: {len(body)}\r\n\r\n"
                 ).encode() + body
+
+            def settimeout(self, seconds):
+                self.timeout = seconds
 
             def makefile(self, *args):
                 return io.BytesIO(self.request)
@@ -84,6 +92,8 @@ class Tests(unittest.TestCase):
 
         def invoke(args, input, **kwargs):
             self.assertIn("--no-sign-request", args)
+            self.assertEqual(kwargs["env"]["AWS_CONFIG_FILE"], "/dev/null")
+            self.assertNotIn("AWS_PROFILE", kwargs["env"])
             response = post(
                 app.runtime, "/2015-03-31/functions/festishield/invocations", input
             )
@@ -124,3 +134,53 @@ class Tests(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             extract(b"invalid", "qr")
+
+    def test_link_report_omits_private_parts(self):
+        r = scan("https://shop.example@other.example/path?token=privatevalue")
+        self.assertNotIn("privatevalue", json.dumps(r))
+        dest = r["destinations"][0]
+        self.assertEqual(dest["host"], "other.example")
+        self.assertEqual(dest["scheme"], "https")
+        self.assertEqual(len(dest["notes"]), 2)
+
+    def test_payment_review_needs_one_clear_recipient(self):
+        for tail in ["&am=abc", "&cu=USD", " upi://pay?pa=second@ybl"]:
+            result = scan("upi://pay?pa=test@ybl" + tail)
+            self.assertEqual(result["level"], "High risk")
+            self.assertFalse(result["payment"]["pa"])
+
+    def test_precautions_are_not_payment_requests(self):
+        for s in [
+            "Never share OTP or PIN.",
+            "Never scan a QR to receive a refund.",
+            "No UPI PIN is required to receive money.",
+        ]:
+            with self.subTest(s=s):
+                self.assertNotEqual(scan(s)["level"], "High risk")
+        for s in [
+            "Never share your PIN. Reply with OTP.",
+            "Do not share your OTP, but send your PIN now.",
+        ]:
+            self.assertEqual(scan(s)["level"], "High risk")
+
+    def test_seasonal_language(self):
+        for s in [
+            "रिफंड पाने के लिए क्यूआर कोड स्कैन करें",
+            "Pay Rs 3 to collect your parcel now",
+            "Send code to process refund",
+            "अपना पार्सल रुका है। अभी ₹5 का भुगतान करें",
+            "Cashback ke liye QR scan karo",
+        ]:
+            with self.subTest(s=s):
+                self.assertEqual(scan(s)["level"], "High risk")
+        for s in [
+            "Christmas sale ends at midnight. 90% off in store.",
+            "Never share your verification code for a bank refund.",
+            "रिफंड पाने के लिए क्यूआर स्कैन न करें",
+        ]:
+            self.assertNotEqual(scan(s)["level"], "High risk")
+
+    def test_host_does_not_choose_advice(self):
+        result = scan("Winter sale at https://parcel.example/gift")
+        self.assertEqual(result["context"], "Shopping offer")
+        self.assertEqual(result["hosts"], ["parcel.example"])

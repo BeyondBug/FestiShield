@@ -33,6 +33,8 @@ def extract(body, mode):
             if qr
             else "No readable text found. Try a clearer English screenshot."
         )
+    if qr and len(result.splitlines()) != 1:
+        raise ValueError("Crop to one QR code with a single line of text.")
     if len(result) > 4000:
         raise ValueError("Crop to a shorter message (4,000 characters maximum).")
     return result

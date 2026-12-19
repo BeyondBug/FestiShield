@@ -6,10 +6,29 @@ from extract import extract
 import mimetypes
 
 cloud = "--cloud" in sys.argv
+aws_local = "--aws-local" in sys.argv
+if aws_local and cloud:
+    raise SystemExit("Select either local or cloud execution.")
+endpoint = None
 slots = threading.BoundedSemaphore(4)
+# One Runtime Interface Emulator process accepts one invocation at a time.
+invocations = threading.BoundedSemaphore(1) if aws_local else slots
 
 
 class Server(BaseHTTPRequestHandler):
+    timeout = 15
+
+    def end_headers(self):
+        for name, value in {
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "no-referrer",
+            "X-Frame-Options": "DENY",
+            "Cross-Origin-Resource-Policy": "same-origin",
+            "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+        }.items():
+            self.send_header(name, value)
+        super().end_headers()
+
     def log_message(self, *args):
         pass
 
@@ -24,12 +43,14 @@ class Server(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header(
             "Content-Security-Policy",
-            "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+            "default-src 'self'; style-src 'self'; object-src 'none'; form-action 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'",
         )
         self.end_headers()
         self.wfile.write(body)
 
     def do_GET(self):
+        if self.headers.get("Host") not in ("127.0.0.1:8080", "localhost:8080"):
+            return self.send({}, 403)
         if self.server is not runtime and self.path.startswith("/assets/"):
             base = Path(__file__).resolve().parent / "assets"
             asset = (base / self.path[8:]).resolve()
@@ -50,12 +71,24 @@ class Server(BaseHTTPRequestHandler):
             Path(__file__)
             .with_name("index.html")
             .read_bytes()
-            .replace(b"LOCAL MODE", b"AWS LAMBDA" if cloud else b"LOCAL MODE"),
+            .replace(
+                b"LOCAL MODE",
+                b"AWS LAMBDA"
+                if cloud
+                else b"AWS LOCAL"
+                if aws_local
+                else b"LOCAL MODE",
+            ),
             html=True,
         )
 
     def do_POST(self):
         try:
+            if (
+                self.headers.get("Transfer-Encoding")
+                or len(self.headers.get_all("Content-Length", [])) != 1
+            ):
+                raise ValueError
             n = int(self.headers.get("Content-Length", "0"))
             if self.server is not runtime:
                 host = self.headers.get("Host")
@@ -102,25 +135,49 @@ class Server(BaseHTTPRequestHandler):
                 if self.path != "/2015-03-31/functions/festishield/invocations":
                     return self.send({}, 404)
                 return self.send(handler(event, None))
-            if self.path != "/scan" or self.headers.get("Host") not in (
+            if self.path not in ("/scan", "/watch") or self.headers.get("Host") not in (
                 "127.0.0.1:8080",
                 "localhost:8080",
             ):
                 raise ValueError
-            if (
-                not isinstance(event, dict)
-                or not isinstance(event.get("message"), str)
-                or len(event["message"]) > 4000
-            ):
+            if not isinstance(event, dict):
                 raise ValueError
-            with slots, tempfile.TemporaryDirectory() as d:
+            if self.path == "/watch":
+                if not aws_local:
+                    return self.send(
+                        {"error": "Private watch requires the local AWS stack."}, 409
+                    )
+                data = {k: event.get(k) for k in ("watch", "scope", "fingerprint")}
+            elif "messages" in event:
+                messages = event["messages"]
+                if (
+                    not isinstance(messages, list)
+                    or not 2 <= len(messages) <= 5
+                    or not all(isinstance(m, str) and m.strip() for m in messages)
+                    or sum(map(len, messages)) > 4000
+                ):
+                    return self.send(
+                        {
+                            "error": "Enter 2–5 items with up to 4,000 characters in total."
+                        },
+                        400,
+                    )
+                data = {"messages": messages}
+            else:
+                if (
+                    not isinstance(event.get("message"), str)
+                    or len(event["message"]) > 4000
+                ):
+                    raise ValueError
+                data = {"message": event["message"]}
+            with invocations, tempfile.TemporaryDirectory() as d:
                 outfile = d + "/result"
                 args = [
                     "aws",
                     "lambda",
                     "invoke",
                     "--function-name",
-                    "festishield",
+                    "function" if aws_local else "festishield",
                     "--region",
                     "ap-south-1",
                     "--payload",
@@ -131,16 +188,31 @@ class Server(BaseHTTPRequestHandler):
                     args += [
                         "--no-sign-request",
                         "--endpoint-url",
-                        f"http://127.0.0.1:{runtime.server_port}",
+                        endpoint
+                        if aws_local
+                        else f"http://127.0.0.1:{runtime.server_port}",
                     ]
+                # Local mode uses no profile, user CLI history or credential helpers.
+                env = (
+                    os.environ.copy()
+                    if cloud
+                    else {
+                        "PATH": os.environ["PATH"],
+                        "HOME": d,
+                        "AWS_EC2_METADATA_DISABLED": "true",
+                        "AWS_CONFIG_FILE": os.devnull,
+                        "AWS_SHARED_CREDENTIALS_FILE": os.devnull,
+                        "LANG": "C.UTF-8",
+                    }
+                )
                 subprocess.run(
                     args,
-                    input=json.dumps({"message": event["message"]}).encode(),
+                    input=json.dumps(data).encode(),
                     capture_output=True,
                     check=True,
                     timeout=12,
                     env={
-                        **os.environ,
+                        **env,
                         "AWS_MAX_ATTEMPTS": "1",
                         "AWS_PAGER": "",
                         "NO_PROXY": "127.0.0.1",
@@ -148,15 +220,13 @@ class Server(BaseHTTPRequestHandler):
                     },
                 )
                 result = json.loads(Path(outfile).read_bytes())
-                if "level" not in result and "error" not in result:
+                if (
+                    "level" not in result
+                    and "error" not in result
+                    and "health" not in result
+                    and "entries" not in result
+                ):
                     raise OSError
-                print(
-                    "AWS CLI  •  lambda invoke  • ",
-                    "Mumbai" if cloud else "local endpoint",
-                    " • ",
-                    result.get("level", "Invalid input"),
-                    flush=True,
-                )
                 self.send(result)
         except (ValueError, RecursionError):
             self.send({"error": "Invalid input."}, 400)
@@ -169,7 +239,11 @@ class Server(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     runtime = None
-    if not cloud:
+    if aws_local:
+        from local_stack import local_endpoint
+
+        endpoint = local_endpoint()
+    elif not cloud:
         runtime = ThreadingHTTPServer(("127.0.0.1", 0), Server)
         threading.Thread(target=runtime.serve_forever, daemon=True).start()
     print("http://127.0.0.1:8080", flush=True)

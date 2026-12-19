@@ -62,11 +62,13 @@ function notice(text = "") {
 }
 function change() {
   revision++;
+  $("refundDemo").hidden = !!msg.value;
   notice();
   $("count").textContent =
     msg.value.length.toLocaleString("en-US") + " / 4,000";
   $("clear").hidden = !msg.value;
   $("paste").hidden = !!msg.value;
+  $("mask").hidden = !msg.value || /^upi:\/\//i.test(msg.value.trim());
 }
 function tab(next) {
   mode = next;
@@ -93,8 +95,38 @@ document
   .forEach((b) => (b.onclick = () => tab(b.dataset.mode)));
 $("runtime").textContent = cloud ? "AWS Mumbai" : "On this device";
 msg.oninput = change;
+$("mask").onclick = () => {
+  const original = msg.value;
+  const redacted = original
+    .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, "[email]")
+    .replace(
+      /\b(otp|pin|cvv|code|passcode)(\s*(?:is|:|-)?\s*)\d{3,8}\b/gi,
+      "$1$2[code]",
+    )
+    .replace(
+      /\b\d{4,8}(?=\s+(?:is )?(?:your )?(?:otp|pin|passcode|code)\b)/gi,
+      "[code]",
+    )
+    .replace(/(?:\+?\d[ -]?){9,18}\d\b/g, "[number]");
+  if (redacted === original)
+    return notice(
+      "No obvious emails, long numbers or labelled codes found. Check manually for other private information.",
+    );
+  msg.value = redacted;
+  change();
+  notice(
+    "Masked likely private details on this device. Review the remaining text before checking.",
+  );
+};
 $("clear").onclick = () => {
   msg.value = "";
+  $("bangla").hidden = true;
+  $("bangla").textContent = "";
+  window.privateWatch?.reset();
+  window.speechSynthesis?.cancel();
+  for (const name of ["details", "links", "hits", "evidence", "feedback", "content"])
+    $(name).replaceChildren();
+  warning = reading = "";
   change();
   msg.focus();
 };
@@ -113,6 +145,7 @@ $("paste").onclick = async () => {
   }
 };
 function back(clear = false) {
+  window.privateWatch?.reset();
   window.speechSynthesis?.cancel();
   $("report").hidden = true;
   $("composer").hidden = false;
@@ -125,6 +158,7 @@ function back(clear = false) {
 $("back").onclick = () => back();
 $("again").onclick = () => back(true);
 function loadExample(key) {
+  if (!$("case").hidden) window.exitComparison();
   if ($("modal").open) $("modal").close();
   back();
   msg.value = examples[key];
@@ -132,7 +166,12 @@ function loadExample(key) {
 }
 Object.keys(examples).forEach((key, i) => {
   const b = node("button", "");
-  withIcon(b, icons[i], labels[i]);
+  const detail = node("span", labels[i]);
+  detail.append(node("small", examples[key]));
+  withIcon(b, icons[i], detail);
+  const next = node("i", "");
+  next.dataset.i = "chevron-down";
+  b.append(next);
   b.onclick = () => loadExample(key);
   $("examples").append(b);
 });
@@ -152,12 +191,15 @@ document.querySelectorAll("[data-dialog]").forEach((b) => {
         $("content").append(d);
       });
     } else $("content").append($(key).content.cloneNode(true));
+    if (key === "help") startRecovery();
     if (key === "how")
       $("privacyText").textContent =
         "Images are read locally. " +
         (cloud
           ? "Checked text is sent to AWS Lambda in Mumbai."
-          : "Text is processed on this device through the AWS CLI and a local Lambda adapter.") +
+          : document.body.dataset.runtime === "AWS LOCAL"
+            ? "The AWS CLI invokes a local Lambda emulator. Only destinations you choose to remember are stored as keyed fingerprints in DynamoDB Local for seven days."
+            : "Text is processed on this device through the AWS CLI and a local Lambda adapter.") +
         " The app keeps no scan history.";
     iconize();
     $("modal").showModal();
@@ -240,6 +282,13 @@ function render(r) {
       : low
         ? "We found no strong warning signs. "
         : "Verify this before acting. ") + r.step;
+  const bangla = $("bangla");
+  bangla.hidden = !/[অ-হ]/u.test(msg.value);
+  bangla.textContent = bangla.hidden ? "" : high
+    ? "উচ্চ ঝুঁকি। লিংকে চাপ দেবেন না। ওটিপি বা পিন কাউকে দেবেন না। পরিচিত নম্বরে যোগাযোগ করুন।"
+    : low
+      ? "ঝুঁকির স্পষ্ট লক্ষণ মেলেনি। তবুও টাকা পাঠানোর আগে পরিচয় যাচাই করুন।"
+      : "সতর্ক থাকুন। মেসেজের লিংক না খুলে সরাসরি অফিসিয়াল অ্যাপে যাচাই করুন।";
   const info = [];
   if (r.payment) {
     const { pa, pn, am, cu } = r.payment;
@@ -251,11 +300,34 @@ function render(r) {
         (am ? am + " " + (cu || "currency unspecified") : "Not specified"),
     );
   }
-  if (r.hosts.length)
-    info.push(
-      "Link destinations (unverified)",
-      ...r.hosts.map((h) => h.replaceAll(".", "[.]")),
+  $("links").replaceChildren();
+  for (const link of r.destinations || []) {
+    const box = node("section", "");
+    box.append(
+      node("b", link.host.replaceAll(".", "[.]")),
+      node(
+        "p",
+        "Unverified host · " + link.scheme.toUpperCase() + " · Not opened",
+      ),
     );
+    for (const note of link.notes) box.append(node("p", note));
+    $("links").append(box);
+  }
+  const evidence = $("evidence");
+  evidence.replaceChildren();
+  const text = msg.value;
+  const ranges = [];
+  for (const hit of r.hits) {
+    const i = text.toLowerCase().indexOf(hit.quote.toLowerCase());
+    if (i >= 0 && hit.points > 0) ranges.push([i, i + hit.quote.length]);
+  }
+  let cursor = 0;
+  for (const [i, end] of ranges.sort((a, b) => a[0] - b[0] || b[1] - a[1])) {
+    if (i < cursor) continue;
+    evidence.append(text.slice(cursor, i), node("mark", text.slice(i, end)));
+    cursor = end;
+  }
+  evidence.append(text.slice(cursor));
   $("details").textContent = info.join("\n");
   $("hits").replaceChildren();
   $("reason").textContent = r.hits.length
@@ -263,7 +335,7 @@ function render(r) {
     : "Before you act";
   for (const h of r.hits) {
     const a = node("article", "");
-    a.append(node("b", h.title), node("mark", h.quote), node("p", h.why));
+    a.append(node("b", h.title), node("p", h.why));
     $("hits").append(a);
   }
   if (!r.hits.length)
@@ -292,6 +364,7 @@ function render(r) {
   reading = warning;
   $("feedback").textContent = "";
   $("listen").hidden = !window.speechSynthesis;
+  window.privateWatch?.review([r], $("watchSingle"));
   $("report").focus({ preventScroll: true });
   $("report").scrollIntoView({ block: "start" });
 }
@@ -355,9 +428,9 @@ const hindi = {
   "General message":
     "भरोसेमंद नंबर पर खुद संपर्क करके पुष्टि करें। अनजान लिंक न खोलें और ओटीपी साझा न करें।",
 };
-$("family").onclick = async () => {
-  const ctx = $("category").textContent,
-    level = $("level").textContent;
+$("family").onclick = () =>
+  makeFamilyCard($("category").textContent, $("level").textContent, $("step").textContent);
+async function makeFamilyCard(ctx, level, advice) {
   const canvas = node("canvas", "");
   canvas.width = 1080;
   canvas.height = 1080;
@@ -372,16 +445,16 @@ $("family").onclick = async () => {
     document.fonts.load("550 70px Fraunces"),
     document.querySelector(".intro img").decode(),
   ]);
-  c.fillStyle = "#fef9ef";
+  c.fillStyle = "#f5f8ff";
   c.fillRect(0, 0, 1080, 1080);
-  c.drawImage(document.querySelector(".intro img"), 430, 15, 610, 204);
-  c.fillStyle = "#103f37";
+  c.drawImage(document.querySelector(".intro img"), 0, 0, 1080, 220);
+  c.fillStyle = "#10284b";
   c.font = "650 55px Fraunces";
   c.fillText("FestiShield", 64, 125);
   c.fillStyle = level === "High risk" ? "#a33a20" : "#105849";
   c.font = "550 70px Fraunces";
   c.fillText(level, 64, 316);
-  c.fillStyle = "#103f37";
+  c.fillStyle = "#10284b";
   function paragraph(text, font, y) {
     c.font = font;
     let line = "";
@@ -395,9 +468,9 @@ $("family").onclick = async () => {
     }
     c.fillText(line, 64, y);
   }
-  paragraph($("step").textContent, "500 42px DM", 403);
+  paragraph(advice, "500 42px DM", 403);
   paragraph(hindi[ctx], "500 46px Hindi", 711);
-  c.fillStyle = "#103f37";
+  c.fillStyle = "#10284b";
   c.fillRect(0, 954, 1080, 126);
   c.fillStyle = "#fff";
   c.font = "600 35px DM";
@@ -405,7 +478,7 @@ $("family").onclick = async () => {
   a.href = canvas.toDataURL();
   canvas.setAttribute(
     "aria-label",
-    level + ". " + $("step").textContent + " " + hindi[ctx],
+    level + ". " + advice + " " + hindi[ctx],
   );
   $("content").replaceChildren(
     canvas,
@@ -417,3 +490,190 @@ $("family").onclick = async () => {
   );
   $("modal").showModal();
 };
+
+const drills = [
+  {
+    text: "Your holiday package needs a ₹12 customs fee. Pay here in the next 15 minutes.",
+    options: ["Open the courier app myself", "Pay the small fee"],
+    correct: 0,
+    why: "A low fee can be bait for card details. Find your tracking number in the original order.",
+  },
+  {
+    text: "Congratulations! Receive ₹800 cashback. Scan the QR and approve the payment in your UPI app.",
+    options: ["Approve to collect cashback", "Check my balance independently"],
+    correct: 1,
+    why: "Approving a payment with a UPI PIN sends money. A credit does not require your PIN.",
+  },
+  {
+    text: "Our winter shelter needs blankets. Donate now to this personal payment address.",
+    options: ["Look up the shelter and call it", "Send money to the address"],
+    correct: 0,
+    why: "The cause can be real even when a payment address is wrong. Confirm where the money goes.",
+  },
+  {
+    text: "This is your manager. I’m in a meeting. Buy five gift cards for the New Year party and text me the codes.",
+    options: [
+      "Send photos instead of text",
+      "Call my manager on a known number",
+    ],
+    correct: 1,
+    why: "A photo gives away the redemption code too. Confirm unusual requests through a known channel.",
+  },
+  {
+    text: "Winter clearance! Install our special shopping app from this attached file for a secret deal.",
+    options: [
+      "Install it and check reviews later",
+      "Find the retailer independently",
+    ],
+    correct: 1,
+    why: "Unexpected app files can put your device at risk. Check the offer through a trusted channel first.",
+  },
+  {
+    text: "Your package is out for delivery. No payment required.",
+    options: [
+      "Check my own order history if unsure",
+      "Reply with my address to confirm",
+    ],
+    correct: 0,
+    why: "Even a routine-looking notification does not prove who sent it. Avoid volunteering personal details.",
+  },
+];
+$("practice").onclick = () => {
+  const content = $("content");
+  let index = 0,
+    score = 0;
+  function next() {
+    content.replaceChildren();
+    if (index === drills.length) {
+      $("title").textContent = "Practice complete";
+      const retry = node("button", "Try again");
+      retry.className = "primary";
+      retry.onclick = () => {
+        index = score = 0;
+        next();
+      };
+      content.append(
+        node("h3", score + " of " + drills.length + " safer choices"),
+        node(
+          "p",
+          "Use a known contact or official app to check unexpected requests. Never forward the suspicious message to warn someone.",
+        ),
+        retry,
+      );
+      retry.focus();
+      return;
+    }
+    const question = drills[index];
+    $("title").textContent = "What would you do?";
+    const choices = node("div", "");
+    choices.className = "choices";
+    const feedback = node("div", "");
+    feedback.setAttribute("role", "status");
+    content.append(
+      node("p", "Practice · " + (index + 1) + " of " + drills.length),
+      node("blockquote", question.text),
+      choices,
+      feedback,
+    );
+    question.options.forEach((label, i) => {
+      const option = node("button", label);
+      option.className = "outline";
+      option.onclick = () => {
+        for (const b of choices.children) b.disabled = true;
+        choices.children[question.correct].classList.add("correct");
+        const good = i === question.correct;
+        if (good) score++;
+        index++;
+        const forward = node(
+          "button",
+          index === drills.length ? "See result" : "Next message →",
+        );
+        forward.className = "primary";
+        forward.onclick = next;
+        feedback.append(
+          node("h3", good ? "Safer choice" : "Take another look"),
+          node("p", question.why),
+          forward,
+        );
+        forward.focus();
+      };
+      choices.append(option);
+    });
+    choices.firstChild.focus();
+  }
+  next();
+  $("modal").showModal();
+};
+
+function startRecovery() {
+  const bank =
+    "Contact your bank using the official app or the number on your card. Ask it to protect the affected account.";
+  const evidence =
+    "Keep the messages, sender details, transaction IDs and screenshots for your report.";
+  const update =
+    "From a trusted device, change affected passwords and any reused passwords. Sign out unfamiliar sessions.";
+  const steps = {
+    paid: [
+      bank,
+      "Report the transaction to your bank or payment provider immediately. Ask if it can be stopped or reversed.",
+      "Call 1930 and report the fraud on the national cybercrime portal.",
+      evidence,
+    ],
+    code: [
+      "Contact the affected service through its official support channel. For banking details, call your bank immediately.",
+      update,
+      "Check recent transactions and account activity. If money moved, follow the payment checklist.",
+      evidence,
+    ],
+    link: [
+      "Close the page without providing information or opening downloads.",
+      "If you entered credentials, switch to the password checklist. If you installed software, switch to the app checklist.",
+      "Update your device security software and run a scan.",
+    ],
+    app: [
+      "End any remote session. Stop using the affected device for banking until it has been checked.",
+      "From another trusted device, contact your bank and check recent account activity.",
+      update,
+      "Update security software and run a scan. Contact trusted technical support for help removing suspicious software.",
+    ],
+    nothing: [
+      "Avoid the link and do not reply with personal information.",
+      "Verify the claim through a contact or app you already trust.",
+      "Report the message as spam and block the sender if appropriate.",
+    ],
+  };
+  const completed = new Set();
+  function draw() {
+    const choice = $("incident").value;
+    const panel = $("recovery");
+    panel.replaceChildren();
+    function progress() {
+      const count = panel.querySelectorAll("input:checked").length;
+      $("progress").textContent =
+        count +
+        " of " +
+        steps[choice].length +
+        " steps checked · Closes without saving";
+    }
+    for (const [n, text] of steps[choice].entries()) {
+      const id = choice + n,
+        label = node("label", ""),
+        input = node("input", "");
+      input.type = "checkbox";
+      input.checked = completed.has(id);
+      input.onchange = () => {
+        if (input.checked) completed.add(id);
+        else completed.delete(id);
+        progress();
+      };
+      label.append(input, node("span", text));
+      panel.append(label);
+    }
+    progress();
+  }
+  $("incident").onchange = draw;
+  draw();
+}
+$("modal").addEventListener("close", () => {
+  $("content").replaceChildren();
+});

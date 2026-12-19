@@ -1,0 +1,54 @@
+name: FestiShield checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y tesseract-ocr-eng tesseract-ocr zbar-tools qrencode fonts-noto-core
+          python -m pip install -r requirements.txt pip-audit cfn-lint
+          npm ci --ignore-scripts
+      - name: Audit dependencies
+        run: |
+          npm audit --audit-level=moderate
+          pip-audit -r requirements.txt
+      - name: Verify model, AWS CLI package and request handling
+        run: |
+          aws --version
+          python -m unittest -v
+          cfn-lint packaged.json -r ap-south-1
+      - name: Start isolated AWS emulators and verify watch retention
+        run: |
+          python local_stack.py --build-only
+          docker compose exec -T retention python - < verify_local.py
+      - name: Test Chromium workflows and accessibility
+        run: |
+          python app.py --aws-local &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --retry-connrefused --retry 5 -fsS http://127.0.0.1:8080/ >/dev/null
+          REQUIRE_AWS_LOCAL=1 CHROMIUM="$(command -v google-chrome)" npm test
+
+      - name: Stop job-local containers
+        if: always()
+        run: docker compose down
