@@ -20,6 +20,7 @@ def instructions(text):
         r"\b(?:fee|charge) (?:is |was |has been )?(?:already )?paid\b",
         r"(?:पिन|ओटीपी) (?:न|मत) (?:डालें|भेजें|बताएं|दें)",
         rf"(?:never|do not|don.t) (?:share|enter|send) {secret}(?:(?:, | or | and ){secret})*",
+        rf"{negative} (?:give|tell|disclose|share|send|forward) (?:it|this|that|them|this code|the code|these codes?)(?: to| with)? (?:anyone|anybody|any one|others|a caller|callers)",
         rf"no {secret} (?:is )?(?:needed|required)",
         rf"{secret} (?:is )?not (?:needed|required)",
     ):
@@ -208,6 +209,28 @@ def scan(raw):
         6,
         actionable,
     )
+    # Digital-arrest scripts: a claimed authority, a threat against "you", then
+    # an instruction to pay, stay on a call or move money to a "safe" account.
+    if (
+        re.search(
+            r"\b(?:cbi|enforcement directorate|narcotics|customs|cyber ?crime|trai|police)\b|\bed officer",
+            prose,
+        )
+        and re.search(r"\b(?:arrest\w*|money laundering|warrant|legal action|digital arrest)\b", prose)
+        and re.search(r"\byou(?:r|'re| are| will)?\b", prose)
+        and re.search(
+            r"\b(?:transfer|deposit|pay|video call|stay on (?:the )?(?:call|line)|safe (?:rbi |government |secure )?account|verify)\b",
+            prose,
+        )
+    ) or re.search(r"digital arrest|safe (?:rbi |government |secure )?account", prose):
+        hits.append(
+            dict(
+                title="Authority impersonation",
+                quote="Claimed official threat",
+                why="Police, CBI, customs and courts do not arrest people over a call or demand money to a safe account. Hang up and call the agency using a number you look up yourself.",
+                points=6,
+            )
+        )
     flag(
         r"forward (?:this )?to \d+|share (?:this )?with \d+",
         "Chain message",
