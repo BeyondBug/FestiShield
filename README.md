@@ -8,16 +8,16 @@
 
 ## Run locally
 
-For the web app use Linux, Python 3.11+, AWS CLI v2 on PATH, Tesseract with English data and ZBar (zbarimg). On Arch the image reader packages are tesseract, tesseract-data-eng and zbar. The AWS CLI works in local mode without credentials. If you already have Pillow installed, you can run python3 app.py directly.
+For the web app use Linux, Python 3.11+, AWS CLI v2 on PATH, Tesseract with English data and ZBar (zbarimg). On Arch the image reader packages are tesseract, tesseract-data-eng and zbar. The AWS CLI works in local mode without credentials. For the full version, install Docker Engine and Docker Compose v2 or later on Linux with a host-reachable Docker bridge. Initial setup needs network access for dependencies and images. The scanner needs no AWS account or cloud credits.
 
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements.txt
-python app.py
+python local_stack.py
 ```
 
-Open [FestiShield](http://127.0.0.1:8080/). Pick Parcel delivery and check the message, then compare Routine text. Try a screenshot, review the extracted text and scan it. Upload a payment QR to read the requested amount and recipient without opening a payment app. Choose Family card on a result to download bilingual advice. Stop the server with Ctrl+C.
+Open [FestiShield](http://127.0.0.1:8080/). Pick Parcel delivery and check the message, then compare Routine text. Try a screenshot, review the extracted text and scan it. Upload a payment QR to read the requested amount and recipient without opening a payment app. Choose Family card on a result to download bilingual advice. Stop the UI with Ctrl+C and stop the local containers with docker compose down. The named volume persists. To try the scanner without Docker, run python app.py instead. The lightweight fallback does not offer private watch.
 
 For a text-only check with the Python standard library, run
 
@@ -26,6 +26,37 @@ echo 'Parcel held. Pay ₹9 immediately at https://parcel.example' | python3 sca
 ```
 
 Only use redacted examples. Never paste a real password, PIN or OTP.
+
+## Recognize the same destination in a different message
+
+1. Check the Parcel delivery example. Select **Watch for 7 days** beside the unverified website.
+2. Reload the page on the same browser and origin. Check **Winter sale at https://parcel.example/other**. This is a reserved example domain. FestiShield never visits it.
+3. The new message gets shopping advice and an alert about the previously saved website. This does not establish fraud. Select **Forget** to remove the entry, or **Private watch** to clear all your entries.
+4. Open **AWS local tools** to test the emulator and table from the browser.
+
+![Private watch recognizes a repeated site](docs/repeat.webp)
+
+## Local AWS architecture
+
+```mermaid
+flowchart LR
+    B[Browser] -->|Loopback| P[Python bridge]
+    P -->|Images on device| O[Tesseract and ZBar]
+    P -->|Unsigned AWS CLI invoke| R
+    C[CloudFormation package] -->|Extract handler| R
+    subgraph Isolated Docker network
+      R[Lambda runtime emulator] -->|Boto3 watch operations| D[(DynamoDB Local)]
+      T[Retention worker] -->|Conditional cleanup| D
+    end
+```
+
+The [AWS Lambda Python image](https://docs.aws.amazon.com/lambda/latest/dg/python-image.html) executes the handler extracted from packaged.json. The [DynamoDB Local image](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DynamoDBLocal.DownloadingAndRunning.html) runs in a private Docker network with no published ports. The bridge discovers the container address at startup. Re-run python local_stack.py after replacing containers or changing detector code. This setup targets Linux Docker Engine, not Docker Desktop networking.
+
+![Live runtime check](docs/runtime.webp)
+
+**Privacy boundaries.** No automatic enrollment. An explicit save creates a random browser-local key. HMAC-SHA256 derives separate scope and destination tokens through Web Crypto. Watch requests carry opaque tokens, never message text. The scan request still contains the text the user chose to inspect. The Lambda emulator uses Boto3 with fixed local test credentials and an explicit internal database endpoint. The table contains a hashed scope, keyed fingerprints, expiry timestamps and a revision token. No raw payee, hostname, screenshot, message or original URL is retained by the watch table. A repeat is exact normalized host or UPI recipient equality. It does not link different domains owned by the same organization.
+
+A browser may save up to 40 entries. Conditional writes prevent simultaneous tabs silently overwriting updates. Expired fingerprints are filtered immediately on read. A worker sweeps the local table on startup and every 15 minutes while running. Stopped volumes retain data until the next cleanup. Clearing site data or changing from localhost to 127.0.0.1 loses access to the old watch. Use Clear private watch first. Browser storage and local Docker access are trusted. No message history is intentionally logged.
 
 ## Try a linked check
 
@@ -52,7 +83,7 @@ Choose **Check related messages → A winter refund → Compare items**. The off
 ## What happens during a check
 
 1. Local Tesseract or ZBar reads a PNG, JPEG or WebP up to 6 MB and 12 MP. The user can correct OCR errors. Only the reviewed text is passed to the detector.
-2. The browser posts up to 4,000 characters to a loopback Python bridge. The bridge runs AWS CLI lambda invoke. In local mode the CLI sends an unsigned request to our loopback adapter implementing the synchronous Lambda invocation route. In cloud mode it signs the call to the deployed Lambda in Mumbai. Short independent scans fit on-demand Lambda. No public endpoint, database or paid model API is required.
+2. The browser posts up to 4,000 characters to the loopback bridge. The AWS CLI invokes the local handler. One invocation processes either an individual message or the full related set. The database is only needed for watch features.
 3. The handler normalizes text and checks payment instructions, access requests, rewards, pressure, links and credential requests. It parses UPI payment fields and displays link hosts without visiting them. A machine learning vote can add two points. Six points triggers high risk. Other clues or limited vocabulary prompt review. Low scores cannot establish safety.
 4. A family card uses fixed guidance for the detected category, without the original text, addresses or codes. Copy advice and Listen also use generic guidance. System speech services may process that guidance externally.
 
@@ -75,20 +106,21 @@ To reproduce, install requirements-train.txt in a separate environment and run p
 
 ## Test and rebuild
 
-Run python -m unittest -v for 20 checks including an in-memory HTTP test, a real AWS CLI packaging run and execution of the extracted handler. For browser checks, leave the local server running. Use Node 22.12+, Chromium, qrencode, and a system installation of Noto Sans Regular. Set CHROMIUM if the executable is outside /usr/bin/chromium.
+Run python -m unittest -v for 21 checks including an in-memory HTTP test, a real AWS CLI packaging run and execution of the extracted handler. For browser checks, leave the local server running. Use Node 22.12+, Chromium, qrencode, and a system installation of Noto Sans Regular. Set CHROMIUM if the executable is outside /usr/bin/chromium.
 
 ```sh
 npm ci
-CAPTURE=captures npm test
+docker compose exec -T retention python - < verify_local.py
+REQUIRE_AWS_LOCAL=1 CAPTURE=captures npm test
 ```
 
-Playwright checks 320, 390, 768 and 1440 pixel layouts, download and clipboard behavior, sample results, dialogs, screenshot extraction and a generated UPI QR. Axe checks the home, parcel, linked editor, combined results and help views at desktop width. Automated checks do not replace user testing.
+Playwright checks 320, 390, 768 and 1440 pixel layouts, download and clipboard behavior, sample results, dialogs, screenshot extraction and a generated UPI QR. Axe checks seven desktop views including the local health panel and repeated destination. The Docker integration test checks actual conditional writes, browser isolation, schema, expiration, removal and cleanup. Automated checks do not replace user testing.
 
 For the narrated demo install Piper TTS 1.9.2 and FFmpeg with libx264, place [LJ Speech medium](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium) and its adjacent .onnx.json configuration together, then run python demo.py captures /path/to/en_US-ljspeech-medium.onnx. The walkthrough combines browser captures, local AWS tooling output and synthesized narration.
 
 ## Development checks
 
-Pull requests and pushes to main run [.github/workflows/checks.yml](.github/workflows/checks.yml) with read-only repository access. CI checks the npm lockfile and Python runtime dependency, packages the handler and runs local browser workflows. It has no deployment step. Run these additional checks locally before a release.
+Pull requests and pushes to main run [.github/workflows/checks.yml](.github/workflows/checks.yml) with read-only repository access. CI checks the npm lockfile and Python runtime dependency, packages the handler and runs local browser workflows. It runs cfn-lint against the template, starts local containers and verifies DynamoDB operations. It has no deployment step. Run these additional checks locally before a release.
 
 ```sh
 gitleaks git --redact .
@@ -99,23 +131,9 @@ uvx pip-audit -r requirements-train.txt
 
 Known-dependency and secret scans are limited to their rules and advisories. They cannot certify that the application is secure. Keep image decoders updated. This loopback server is for local use only.
 
-## Optional private AWS deployment
+## Cost and deployment boundary
 
-Cloud deployment was not performed. Check costs, Free Tier eligibility and that the function name festishield is unused in your authorized account. From the project root run
-
-```sh
-python3 build.py
-aws cloudformation deploy --template-file packaged.json --stack-name festishield-demo --capabilities CAPABILITY_IAM --region ap-south-1
-python3 app.py --cloud
-```
-
-The build embeds features, model and detector into the Lambda resource. AWS CLI packages this inline source offline, so the required bucket argument is a placeholder. Only deploy packaged.json. The stack creates a Lambda execution role with no data access grants. The caller needs lambda:InvokeFunction on festishield. Stop the bridge and remove the stack after use.
-
-```sh
-aws cloudformation delete-stack --stack-name festishield-demo --region ap-south-1
-```
-
-Keep the demo bound to loopback. The bridge uses temporary files for CLI responses, omits verdicts from its logs and has no scan database. Local mode runs the AWS CLI with an isolated configuration. Browser features, local processes and CLI history if enabled can expose data. In cloud mode checked text leaves the device. The demo does not verify sender identity, query reputation databases or authenticate displayed payees.
+The illustrated workflow runs on local compute. CloudFormation packaging embeds the source and needs no upload. The bucket argument is an unused CLI placeholder. Local CLI calls run with isolated configuration and no signing. The optional legacy --cloud switch requires a separately deployed, signed scanner and sends reviewed text to AWS. It is outside this setup and has no private watch. Do not enable it for the local demo. There is no cloud deployment or provisioned AWS service in this workflow.
 
 ## Research and credits
 

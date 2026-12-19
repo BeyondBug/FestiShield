@@ -8,7 +8,9 @@ Check two to five related items in one scan, see which details changed, and insp
 
 The scanner combines rules with logistic regression trained on 4,109 historical SMS texts. On a separate 1,028-message test split the classifier detected 109 of 124 spam messages and flagged one ordinary message. This measures SMS spam only. We do not claim accuracy for modern fraud.
 
-The open-source AWS CLI invokes our local Lambda adapter and packages the detector with AWS CloudFormation. We ran the extracted Lambda handler locally and tested the browser workflow at four screen widths. The project supports private invocation of a Lambda in Mumbai. We did not deploy cloud resources.
+A parcel scam and a holiday sale can reuse a website. With permission, FestiShield remembers a keyed fingerprint for seven days and flags a repeat, without saving messages or raw addresses. A match is a reminder to verify the seller.
+
+The AWS CLI packages the CloudFormation handler and invokes it in AWS’s Lambda Runtime Interface Emulator. Boto3 talks to DynamoDB Local on a private Docker network. The browser can check both services and forget saved destinations. We tested linked messages, real QR decoding, browser isolation and expiry without deploying cloud resources or spending AWS credits.
 
 AI disclosure — OpenAI Codex assisted with research, implementation, tests, documentation and demo production. OpenAI image generation created the illustration. Piper synthesized the narration. See README for dataset, model, font, icon and tool credits.
 
