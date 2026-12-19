@@ -1,0 +1,44 @@
+name: festishield
+x-runtime: &runtime
+  image: public.ecr.aws/lambda/python:3.13@sha256:52dd585ea7dcaf2f13d7fc3c8413472c9afac1747dd56177e37bdaa94852c23a
+  networks: [private]
+  environment:
+    FESTI_LOCAL: "1"
+    AWS_EC2_METADATA_DISABLED: "true"
+    AWS_REGION: ap-south-1
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+services:
+  database:
+    image: amazon/dynamodb-local@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86
+    networks: [private]
+    command: ["-jar", "DynamoDBLocal.jar", "-sharedDb", "-dbPath", "/var/tmp", "-disableTelemetry"]
+    volumes: [watch-data:/var/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  retention:
+    <<: *runtime
+    depends_on: [database]
+    entrypoint: ["/var/lang/bin/python", "/var/task/local_db.py"]
+    volumes:
+      - ./local_db.py:/var/task/local_db.py:ro
+      - ./watch.py:/var/task/watch.py:ro
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/ready"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+  detector:
+    <<: *runtime
+    depends_on:
+      retention:
+        condition: service_healthy
+    command: ["index.handler"]
+    volumes: [./.runtime:/var/task:ro]
+volumes:
+  watch-data:
+networks:
+  private:
+    internal: true
