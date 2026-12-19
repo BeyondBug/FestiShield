@@ -88,7 +88,7 @@ class Tests(unittest.TestCase):
         def invoke(args, input, **kwargs):
             self.assertIn("--no-sign-request", args)
             self.assertEqual(kwargs["env"]["AWS_CONFIG_FILE"], "/dev/null")
-            self.assertNotIn("AWS_PROFILE",kwargs["env"])
+            self.assertNotIn("AWS_PROFILE", kwargs["env"])
             response = post(
                 app.runtime, "/2015-03-31/functions/festishield/invocations", input
             )
@@ -129,3 +129,17 @@ class Tests(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             extract(b"invalid", "qr")
+
+    def test_link_report_omits_private_parts(self):
+        r = scan("https://shop.example@other.example/path?token=privatevalue")
+        self.assertNotIn("privatevalue", json.dumps(r))
+        dest = r["destinations"][0]
+        self.assertEqual(dest["host"], "other.example")
+        self.assertEqual(dest["scheme"], "https")
+        self.assertEqual(len(dest["notes"]), 2)
+
+    def test_payment_review_needs_one_clear_recipient(self):
+        for tail in ["&am=abc", "&cu=USD", " upi://pay?pa=second@ybl"]:
+            result = scan("upi://pay?pa=test@ybl" + tail)
+            self.assertEqual(result["level"], "High risk")
+            self.assertFalse(result["payment"]["pa"])

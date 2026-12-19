@@ -154,8 +154,16 @@ def scan(raw):
     if upi:
         query = parse_qs(upi[0].split("?", 1)[1], keep_blank_values=True)
         if (
-            any(len(query.get(k, [])) > 1 for k in ("pa", "am", "pn", "cu"))
-            or not query.get("pa", [""])[0]
+            len(re.findall(r"upi://pay\?", raw, re.I)) != 1
+            or any(len(query.get(k, [])) > 1 for k in ("pa", "am", "pn", "cu"))
+            or not re.fullmatch(
+                r"[a-zA-Z0-9._+-]{1,80}@[a-zA-Z0-9.-]{1,19}", query.get("pa", [""])[0]
+            )
+            or (
+                "am" in query
+                and not re.fullmatch(r"[0-9]{1,12}(?:\.[0-9]{1,2})?", query["am"][0])
+            )
+            or ("cu" in query and query["cu"][0].upper() != "INR")
         ):
             flag(
                 "upi://pay",
@@ -179,12 +187,33 @@ def scan(raw):
                 0,
             )
     hosts = []
+    destinations = []
     for link in re.finditer(r"(?:https?://|www\.)[^\s<>]+", s):
         try:
             address = link[0].rstrip(".,!)")
-            host = urlsplit(address if "://" in address else "//" + address).hostname
-            if host and host not in hosts:
-                hosts.append(host[:160])
+            parts = urlsplit(address if "://" in address else "//" + address)
+            host = parts.hostname
+            if host and len(host) <= 253 and len(destinations) < 6:
+                if host not in hosts:
+                    hosts.append(host)
+                notes = []
+                if parts.username is not None:
+                    notes.append("Text before @ is not the destination.")
+                if parts.scheme == "http":
+                    notes.append("This address uses unencrypted HTTP.")
+                if not host.isascii() or "xn--" in host:
+                    notes.append(
+                        "Internationalized domain. Check each character carefully."
+                    )
+                if parts.query:
+                    notes.append("Query values hidden to protect your privacy.")
+                if host in ("bit.ly", "tinyurl.com", "t.co", "shorturl.at"):
+                    notes.append("Short link. Its final destination is unknown.")
+                destinations.append(
+                    dict(host=host, scheme=parts.scheme or "unspecified", notes=notes)
+                )
+            else:
+                continue
         except ValueError:
             pass
     model = "Not applicable" if upi and upi[0] == raw.strip() else sms_vote(s)
@@ -210,6 +239,7 @@ def scan(raw):
         hits=hits,
         payment=payment,
         hosts=hosts[:6],
+        destinations=destinations,
     )
 
 
