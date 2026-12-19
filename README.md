@@ -2,7 +2,7 @@
 
 [Watch the narrated demo](docs/FestiShield.mp4) · [Mobile view](docs/mobile.webp) · [Submission checklist](SUBMISSION.md)
 
-**Should I pay ₹9 to release a Christmas parcel?** FestiShield checks the message, explains which parts deserve attention, and helps people warn their families without forwarding the suspicious content.
+**The message promises you ₹499. The QR asks you to send ₹499.** FestiShield compares related messages, screenshots and UPI requests to show which way money would move. It also checks individual messages and helps families share advice without forwarding the original content.
 
 ![The FestiShield text, screenshot and QR scanner](docs/home.webp)
 
@@ -26,6 +26,18 @@ echo 'Parcel held. Pay ₹9 immediately at https://parcel.example' | python3 sca
 ```
 
 Only use redacted examples. Never paste a real password, PIN or OTP.
+
+## Try a linked check
+
+Choose **Check related messages → A winter refund → Compare items**. The offer alone returns Few indicators. The QR alone returns Review carefully. Together they produce High risk because a promised credit conflicts with an outgoing payment. Expand each item for its original explanation. Try the changed-price example next.
+
+![A refund promise and a request to send money](docs/linked.webp)
+
+- Compare two to five related items in one AWS CLI invocation, with up to 4,000 characters total. Each screenshot or QR is decoded locally first. In cloud mode the reviewed text of all items goes to Lambda.
+- The combined verdict is the highest individual or comparison warning. Shared exact hosts or UPI addresses, different recipients and conflicting single rupee amounts prompt review. Reuse is not proof of common ownership. Only combine items from the same situation.
+- The direction diagram shows the first recognized refund and first valid payment request. There may be other references. Multiple prices, fees, legitimate refunds, unfamiliar handles and payment requests mixed into prose may be misinterpreted. Comparison uses rules, not a trained fraud probability.
+- Save a plain-text summary of risk levels and fixed advice without original text, amounts or addresses. It is not evidence for a police report. Keep originals separately. Clear all resets the workspace. Downloaded files remain on your device.
+- **Get help** offers five local checklists based on what happened. Closing the dialog clears the checks. No report is filed automatically.
 
 ## Explore the scanner
 
@@ -63,14 +75,14 @@ To reproduce, install requirements-train.txt in a separate environment and run p
 
 ## Test and rebuild
 
-Run python -m unittest -v for 13 checks including an in-memory HTTP test, a real AWS CLI packaging run and execution of the extracted handler. For browser checks, leave the local server running. Use Node 22.12+, Chromium, qrencode, and a system installation of Noto Sans Regular. Set CHROMIUM if the executable is outside /usr/bin/chromium.
+Run python -m unittest -v for 20 checks including an in-memory HTTP test, a real AWS CLI packaging run and execution of the extracted handler. For browser checks, leave the local server running. Use Node 22.12+, Chromium, qrencode, and a system installation of Noto Sans Regular. Set CHROMIUM if the executable is outside /usr/bin/chromium.
 
 ```sh
 npm ci
 CAPTURE=captures npm test
 ```
 
-Playwright checks 320, 390, 768 and 1440 pixel layouts, download and clipboard behavior, sample results, dialogs, screenshot extraction and a generated UPI QR. Axe checks home and parcel results at desktop width. Automated checks do not replace user testing.
+Playwright checks 320, 390, 768 and 1440 pixel layouts, download and clipboard behavior, sample results, dialogs, screenshot extraction and a generated UPI QR. Axe checks the home, parcel, linked editor, combined results and help views at desktop width. Automated checks do not replace user testing.
 
 For the narrated demo install Piper TTS 1.9.2 and FFmpeg with libx264, place [LJ Speech medium](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium) and its adjacent .onnx.json configuration together, then run python demo.py captures /path/to/en_US-ljspeech-medium.onnx. The walkthrough combines browser captures, local AWS tooling output and synthesized narration.
 
@@ -106,6 +118,8 @@ aws cloudformation delete-stack --stack-name festishield-demo --region ap-south-
 Keep the demo bound to loopback. The bridge uses temporary files for CLI responses, omits verdicts from its logs and has no scan database. Local mode runs the AWS CLI with an isolated configuration. Browser features, local processes and CLI history if enabled can expose data. In cloud mode checked text leaves the device. The demo does not verify sender identity, query reputation databases or authenticate displayed payees.
 
 ## Research and credits
+
+The recovery checklists draw on the [FTC recovery guide](https://consumer.ftc.gov/articles/what-do-if-you-were-scammed) and the [Indian cybercrime reporting portal](https://cybercrime.gov.in/).
 
 - [FTC holiday package scams](https://consumer.ftc.gov/consumer-alerts/2024/12/scammers-are-delivering-phishing-messages-holiday-season), [charity verification](https://consumer.ftc.gov/consumer-alerts/2026/11/how-avoid-charity-scams-when-donating-giving-tuesday), [NPCI payment guidance](https://www.npci.org.in/fraud-awareness) and [India's cybercrime portal](https://cybercrime.gov.in/). The six UI samples are fictional.
 - OpenAI Codex assisted with research, implementation, tests, documentation and demo production. OpenAI image generation created the alpine artwork and earlier fox illustration. Piper generated speech using the LJ Speech model trained on public domain recordings.

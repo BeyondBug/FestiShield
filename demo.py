@@ -9,8 +9,18 @@ voice = Path(sys.argv[2]).absolute()
 scenes = [
     (
         "home",
-        "A festive delivery",
-        "You ordered a Christmas gift. A text asks for nine rupees to release it. Would you pay? Our team, Beyond Bug, built Festi Shield to help families check first.",
+        "A winter refund",
+        "A winter refund text arrives. Then comes a payment code. Can your family tell which way the money will go? Beyond Bug built Festi Shield to check the whole conversation.",
+    ),
+    (
+        "compare",
+        "Read them together",
+        "Add the original message and the payment code. Compare up to five related items in one check. We also look for a changed price, a different recipient, or a reused website.",
+    ),
+    (
+        "linked",
+        "Follow the money",
+        "The first message promises 499 rupees. The code asks you to send 499 rupees. Neither item looked high risk alone. Together, the opposite payment direction triggers a warning.",
     ),
     (
         "imageInput",
@@ -20,7 +30,7 @@ scenes = [
     (
         "imageResult",
         "See the clues",
-        "Here the payment request, time pressure, and link combine into a high risk warning. Check the order in your shopping app. The scanner never visits the link.",
+        "Here a parcel fee, time pressure, and link combine into a high risk warning. Check the order in your shopping app. The scanner never visits the link.",
     ),
     (
         "routine",
@@ -50,7 +60,7 @@ scenes = [
     (
         "help",
         "Act quickly",
-        "If someone has already paid, our India guide points them to their bank, the national fraud helpline, and the official reporting portal.",
+        "If someone has already paid, our India checklist points them to their bank and the national fraud helpline. Other checklists cover shared codes and installed apps.",
     ),
     (
         "practice",
