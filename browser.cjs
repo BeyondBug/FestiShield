@@ -35,13 +35,16 @@ const { AxeBuilder } = require("@axe-core/playwright");
           ),
           name + " overflow " + width,
         );
-        if (width === 1440 && ["home", "parcel"].includes(name)) {
+        if (
+          width === 1440 &&
+          ["home", "parcel", "linked", "compare", "help"].includes(name)
+        ) {
           await page.evaluate(() =>
-            Promise.all(document.getAnimations().map((a) => a.finished)),
+            Promise.allSettled(document.getAnimations().map((a) => a.finished)),
           );
           const checks = await new AxeBuilder({ page }).analyze();
           assert.deepEqual(
-            checks.violations.map((v) => v.id),
+            checks.violations.map((v) => [v.id, v.nodes.map((n) => n.target)]),
             [],
           );
         }
@@ -173,6 +176,57 @@ im.save('${temp}/image.png')`,
           await click("#again");
         }
       }
+      await click("#compare");
+      await click("#addItem");
+      assert.equal(await page.locator("#sources textarea").count(), 3);
+      await page.locator(".remove").last().click();
+      await page.locator("#caseExamples button").first().click();
+      await snap("compare");
+      if (width === 1440) {
+        await page.fill("#sources .source:nth-child(2) textarea", "");
+        await page
+          .locator("#sources .source:nth-child(2) input")
+          .last()
+          .setInputFiles(temp + "/qr.png");
+        await page.waitForFunction(() =>
+          document
+            .querySelectorAll("#sources textarea")[1]
+            .value.startsWith("upi:"),
+        );
+      }
+      await click("#runCase");
+      await page.locator("#caseResults").waitFor({ timeout: 16000 });
+      await snap("linked");
+      assert.equal(await page.innerText("#caseVerdict h3"), "High risk");
+      assert.equal(await page.locator(".route").count(), 2);
+      assert.deepEqual(
+        await page.locator("#singleItems summary span").allTextContents(),
+        ["Few indicators", "Review carefully"],
+      );
+      const [summary] = await Promise.all([
+        page.waitForEvent("download"),
+        click("#saveSummary"),
+      ]);
+      const output = fs.readFileSync(await summary.path(), "utf8");
+      assert.match(output, /High risk/);
+      assert.doesNotMatch(output, /499|@ybl|Winter Desk|Sample Shop|upi:\/\//);
+      await click("#caseHelp");
+      await page.selectOption("#incident", "code");
+      await page.locator("#recovery input").first().check();
+      assert.match(await page.innerText("#progress"), /1 of/);
+      await page.keyboard.press("Escape");
+      await click("#caseHelp");
+      assert.equal(await page.locator("#recovery input:checked").count(), 0);
+      await click("#close");
+      await click("#editCase");
+      await click("#eraseCase");
+      assert.deepEqual(
+        await page
+          .locator("#sources textarea")
+          .evaluateAll((els) => els.map((e) => e.value)),
+        ["", ""],
+      );
+      await click("#exitCase");
       assert.deepEqual(errors, []);
       await ctx.close();
       console.log(width, "passed");
