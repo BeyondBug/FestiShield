@@ -48,7 +48,7 @@ scenes = [
         "Here the code requests four hundred and ninety nine rupees. The displayed name is unverified. A payment request alone does not prove fraud.",
     ),
     (
-        "family",
+        "refundCard",
         "Warn your family",
         "Save a card in English and Hindi to share with family. It leaves out the original link, message and payment details.",
     ),
@@ -182,16 +182,30 @@ print(r['step'])""",
                     fill="#10284b",
                 )
         else:
-            pic = Image.open(shots / (shot + ".png")).convert("RGB")
-            if shot in ("awsLocal", "help", "how", "family", "practice"):
-                pic = pic.crop((385, 55, 1055, 945))
-            if shot == "repeat":
-                pic = pic.crop((144, 210, 1296, 945))
-            pic.thumbnail((1340, 954), Image.Resampling.LANCZOS)
-            im.paste(pic, (1200 - pic.width // 2, 540 - pic.height // 2))
-        path = folder / f"{index}.png"
-        im.save(path)
-        listing.append(f"file '{path}'\nduration {1 + n / rate:.6f}\n")
+            sequence = shots / shot
+            if shot in ("compare", "linked") and (sequence / "count").exists():
+                count = int((sequence / "count").read_text())
+                frames = [sequence / f"{i:03}.jpg" for i in range(count)]
+            else:
+                frames = [shots / (shot + ".png")]
+        duration = 1 + n / rate
+        if shot == "aws":
+            frames = [None]
+        interval = duration * 0.48 / len(frames)
+        for i, source in enumerate(frames):
+            frame = im.copy()
+            if source:
+                pic = Image.open(source).convert("RGB")
+                if shot in ("awsLocal", "help", "how", "refundCard", "practice"):
+                    pic = pic.crop((385, 55, 1055, 945))
+                if shot == "repeat":
+                    pic = pic.crop((144, 210, 1296, 945))
+                pic.thumbnail((1340, 954), Image.Resampling.LANCZOS)
+                frame.paste(pic, (1200 - pic.width // 2, 540 - pic.height // 2))
+            path = folder / f"{index}-{i}.png"
+            frame.save(path, compress_level=1)
+            hold = interval if i < len(frames) - 1 else duration - i * interval
+            listing.append(f"file '{path}'\nduration {hold:.6f}\n")
     full.close()
     (folder / "list").write_text("".join(listing) + f"file '{path}'\n")
     sp.run(
