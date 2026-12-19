@@ -12,7 +12,7 @@ AI disclosure — OpenAI Codex assisted with research, code, tests, documentatio
 
 ## Entry checklist — keep separate from the writeup
 
-Consult the [official overview](https://www.wemakedevs.org/aws/winter), [rules updated December 16](https://www.wemakedevs.org/aws/winter/rules) and [conduct policy](https://www.wemakedevs.org/code-of-conduct).
+Consult the [official overview](https://www.wemakedevs.org/aws/winter), [rules updated December 16](https://www.wemakedevs.org/aws/winter/rules) and [conduct policy](https://www.wemakedevs.org/coc).
 
 - Online in India, free, December 17 at 8 AM IST through December 20, 2026. The overview says midnight. Check the form countdown and submit early. No late entries or edits after the deadline.
 - Each participant must be 18+, a university student in India, individually registered with WeMakeDevs, checked in for Winter Hacks and verified through AWS Builder Center. General verification can follow submission. Organizers request a profile picture, bio and community introduction. Contact SheerID then contact@wemakedevs.org for verification problems.
