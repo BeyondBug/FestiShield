@@ -6,7 +6,13 @@ from extract import extract
 import mimetypes
 
 cloud = "--cloud" in sys.argv
+aws_local = "--aws-local" in sys.argv
+if aws_local and cloud:
+    raise SystemExit("Select either local or cloud execution.")
+endpoint = None
 slots = threading.BoundedSemaphore(4)
+# One Runtime Interface Emulator process accepts one invocation at a time.
+invocations = threading.BoundedSemaphore(1) if aws_local else slots
 
 
 class Server(BaseHTTPRequestHandler):
@@ -65,7 +71,14 @@ class Server(BaseHTTPRequestHandler):
             Path(__file__)
             .with_name("index.html")
             .read_bytes()
-            .replace(b"LOCAL MODE", b"AWS LAMBDA" if cloud else b"LOCAL MODE"),
+            .replace(
+                b"LOCAL MODE",
+                b"AWS LAMBDA"
+                if cloud
+                else b"AWS LOCAL"
+                if aws_local
+                else b"LOCAL MODE",
+            ),
             html=True,
         )
 
@@ -122,14 +135,20 @@ class Server(BaseHTTPRequestHandler):
                 if self.path != "/2015-03-31/functions/festishield/invocations":
                     return self.send({}, 404)
                 return self.send(handler(event, None))
-            if self.path != "/scan" or self.headers.get("Host") not in (
+            if self.path not in ("/scan", "/watch") or self.headers.get("Host") not in (
                 "127.0.0.1:8080",
                 "localhost:8080",
             ):
                 raise ValueError
             if not isinstance(event, dict):
                 raise ValueError
-            if "messages" in event:
+            if self.path == "/watch":
+                if not aws_local:
+                    return self.send(
+                        {"error": "Private watch requires the local AWS stack."}, 409
+                    )
+                data = {k: event.get(k) for k in ("watch", "scope", "fingerprint")}
+            elif "messages" in event:
                 messages = event["messages"]
                 if (
                     not isinstance(messages, list)
@@ -151,14 +170,14 @@ class Server(BaseHTTPRequestHandler):
                 ):
                     raise ValueError
                 data = {"message": event["message"]}
-            with slots, tempfile.TemporaryDirectory() as d:
+            with invocations, tempfile.TemporaryDirectory() as d:
                 outfile = d + "/result"
                 args = [
                     "aws",
                     "lambda",
                     "invoke",
                     "--function-name",
-                    "festishield",
+                    "function" if aws_local else "festishield",
                     "--region",
                     "ap-south-1",
                     "--payload",
@@ -169,7 +188,9 @@ class Server(BaseHTTPRequestHandler):
                     args += [
                         "--no-sign-request",
                         "--endpoint-url",
-                        f"http://127.0.0.1:{runtime.server_port}",
+                        endpoint
+                        if aws_local
+                        else f"http://127.0.0.1:{runtime.server_port}",
                     ]
                 # Local mode uses no profile, user CLI history or credential helpers.
                 env = (
@@ -199,7 +220,12 @@ class Server(BaseHTTPRequestHandler):
                     },
                 )
                 result = json.loads(Path(outfile).read_bytes())
-                if "level" not in result and "error" not in result:
+                if (
+                    "level" not in result
+                    and "error" not in result
+                    and "health" not in result
+                    and "entries" not in result
+                ):
                     raise OSError
                 self.send(result)
         except (ValueError, RecursionError):
@@ -213,7 +239,11 @@ class Server(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     runtime = None
-    if not cloud:
+    if aws_local:
+        from local_stack import local_endpoint
+
+        endpoint = local_endpoint()
+    elif not cloud:
         runtime = ThreadingHTTPServer(("127.0.0.1", 0), Server)
         threading.Thread(target=runtime.serve_forever, daemon=True).start()
     print("http://127.0.0.1:8080", flush=True)

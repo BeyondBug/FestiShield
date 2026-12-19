@@ -8,6 +8,7 @@
     <link rel="icon" href="/assets/emblem.svg" />
     <script defer src="/assets/app.js"></script>
     <script defer src="/assets/compare.js"></script>
+    <script defer src="/assets/watch.js"></script>
   </head>
   <body data-runtime="LOCAL MODE">
     <header>
@@ -128,11 +129,13 @@
               <div id="category" class="eyebrow"></div>
               <h2 id="level"></h2>
               <p id="step"></p>
+              <p id="bangla" lang="bn" hidden></p>
               <div id="details"></div>
               <button class="link" id="fromReport">
                 <i data-i="link"></i>Compare with another item
               </button>
               <div id="links"></div>
+              <div id="watchSingle" class="watch" aria-live="polite"></div>
               <div class="row">
                 <button class="outline" id="family">
                   <i data-i="share-2"></i>Family card</button
@@ -200,9 +203,13 @@
             <div id="caseVerdict"></div>
             <div id="findings"></div>
             <div id="shared"></div>
+            <div id="watchCase" class="watch" aria-live="polite"></div>
             <h3>Inspect each item</h3>
             <div id="singleItems"></div>
             <div class="caseBar">
+              <button class="outline" id="caseFamily" hidden>
+                Family card · EN / हिन्दी
+              </button>
               <button class="outline" id="saveSummary">
                 <i data-i="download"></i>Save private summary</button
               ><button class="link" id="caseHelp">
@@ -218,8 +225,21 @@
         <section id="samples">
           <h2>Sample inbox</h2>
           <p>Choose a message to try it.</p>
+          <button id="refundDemo" class="outline">
+            Try the ₹499 refund <i data-i="arrow-right"></i>
+          </button>
           <div id="examples"></div>
         </section>
+      </div>
+      <div id="awsStrip" class="wrap" hidden>
+        <button id="systemView">
+          <i data-i="shield-check"></i><span>AWS local tools</span
+          ><span id="runtimeDetails">Lambda emulator · DynamoDB Local</span
+          ><i data-i="arrow-right"></i>
+        </button>
+        <button id="manageWatch">
+          <i data-i="lock-keyhole"></i>Private watch
+        </button>
       </div>
       <div class="foot wrap">
         <span
@@ -240,7 +260,7 @@
     <template id="how"
       ><p>
         We look for payment requests, urgency, unusual links and requests for
-        codes. A small machine learning model checks for wording common in spam.
+        codes. Two local models check for spam and multilingual phishing patterns.
       </p>
       <h3>What the results mean</h3>
       <p>
@@ -258,9 +278,12 @@
           look different.
         </p>
         <p>
-          A spam vote adds two points to the rules. Six points triggers high
-          risk. English works best. Some Hindi phrases are covered by rules. We
-          do not verify senders or visit links.
+          A second model learned from 4,703 Bengali, Banglish, mixed and
+          English messages. It needs other warning signs to reach high risk.
+          In 247 held-out phishing messages, 102 received High risk, 136
+          Review carefully and 9 Few indicators. One of 157 promotions also
+          received High risk. Hindi support is limited to selected rules.
+          We do not verify senders or visit links.
         </p>
       </details>
       <h3>How related checks work</h3>

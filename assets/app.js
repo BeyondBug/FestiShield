@@ -62,6 +62,7 @@ function notice(text = "") {
 }
 function change() {
   revision++;
+  $("refundDemo").hidden = !!msg.value;
   notice();
   $("count").textContent =
     msg.value.length.toLocaleString("en-US") + " / 4,000";
@@ -119,6 +120,13 @@ $("mask").onclick = () => {
 };
 $("clear").onclick = () => {
   msg.value = "";
+  $("bangla").hidden = true;
+  $("bangla").textContent = "";
+  window.privateWatch?.reset();
+  window.speechSynthesis?.cancel();
+  for (const name of ["details", "links", "hits", "evidence", "feedback", "content"])
+    $(name).replaceChildren();
+  warning = reading = "";
   change();
   msg.focus();
 };
@@ -137,17 +145,12 @@ $("paste").onclick = async () => {
   }
 };
 function back(clear = false) {
+  window.privateWatch?.reset();
   window.speechSynthesis?.cancel();
   $("report").hidden = true;
   $("composer").hidden = false;
   $("samples").hidden = false;
-  if (clear) {
-    $("clear").click();
-    for (const name of ["details", "links", "hits", "evidence", "feedback"])
-      $(name).replaceChildren();
-    $("content").replaceChildren();
-    warning = reading = "";
-  }
+  if (clear) $("clear").click();
   tab("text");
   msg.focus();
   $("composer").scrollIntoView({ block: "nearest" });
@@ -194,7 +197,9 @@ document.querySelectorAll("[data-dialog]").forEach((b) => {
         "Images are read locally. " +
         (cloud
           ? "Checked text is sent to AWS Lambda in Mumbai."
-          : "Text is processed on this device through the AWS CLI and a local Lambda adapter.") +
+          : document.body.dataset.runtime === "AWS LOCAL"
+            ? "The AWS CLI invokes a local Lambda emulator. Only destinations you choose to remember are stored as keyed fingerprints in DynamoDB Local for seven days."
+            : "Text is processed on this device through the AWS CLI and a local Lambda adapter.") +
         " The app keeps no scan history.";
     iconize();
     $("modal").showModal();
@@ -277,6 +282,13 @@ function render(r) {
       : low
         ? "We found no strong warning signs. "
         : "Verify this before acting. ") + r.step;
+  const bangla = $("bangla");
+  bangla.hidden = !/[অ-হ]/u.test(msg.value);
+  bangla.textContent = bangla.hidden ? "" : high
+    ? "উচ্চ ঝুঁকি। লিংকে চাপ দেবেন না। ওটিপি বা পিন কাউকে দেবেন না। পরিচিত নম্বরে যোগাযোগ করুন।"
+    : low
+      ? "ঝুঁকির স্পষ্ট লক্ষণ মেলেনি। তবুও টাকা পাঠানোর আগে পরিচয় যাচাই করুন।"
+      : "সতর্ক থাকুন। মেসেজের লিংক না খুলে সরাসরি অফিসিয়াল অ্যাপে যাচাই করুন।";
   const info = [];
   if (r.payment) {
     const { pa, pn, am, cu } = r.payment;
@@ -352,6 +364,7 @@ function render(r) {
   reading = warning;
   $("feedback").textContent = "";
   $("listen").hidden = !window.speechSynthesis;
+  window.privateWatch?.review([r], $("watchSingle"));
   $("report").focus({ preventScroll: true });
   $("report").scrollIntoView({ block: "start" });
 }
@@ -415,9 +428,9 @@ const hindi = {
   "General message":
     "भरोसेमंद नंबर पर खुद संपर्क करके पुष्टि करें। अनजान लिंक न खोलें और ओटीपी साझा न करें।",
 };
-$("family").onclick = async () => {
-  const ctx = $("category").textContent,
-    level = $("level").textContent;
+$("family").onclick = () =>
+  makeFamilyCard($("category").textContent, $("level").textContent, $("step").textContent);
+async function makeFamilyCard(ctx, level, advice) {
   const canvas = node("canvas", "");
   canvas.width = 1080;
   canvas.height = 1080;
@@ -455,7 +468,7 @@ $("family").onclick = async () => {
     }
     c.fillText(line, 64, y);
   }
-  paragraph($("step").textContent, "500 42px DM", 403);
+  paragraph(advice, "500 42px DM", 403);
   paragraph(hindi[ctx], "500 46px Hindi", 711);
   c.fillStyle = "#10284b";
   c.fillRect(0, 954, 1080, 126);
@@ -465,7 +478,7 @@ $("family").onclick = async () => {
   a.href = canvas.toDataURL();
   canvas.setAttribute(
     "aria-label",
-    level + ". " + $("step").textContent + " " + hindi[ctx],
+    level + ". " + advice + " " + hindi[ctx],
   );
   $("content").replaceChildren(
     canvas,

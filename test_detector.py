@@ -57,6 +57,9 @@ class Tests(unittest.TestCase):
         self.assertIn("def sms_vote", code)
         scope = {}
         exec(code, scope)
+        from evaluate import run
+
+        self.assertEqual(run(scope["handler"])[1], [])
         self.assertEqual(scope["scan"]("Claim reward"), scan("Claim reward"))
         pair = {"messages": ["Winter cashback ₹99", "upi://pay?pa=demo@ybl&am=99"]}
         self.assertEqual(scope["handler"](pair, None), handler(pair, None))
@@ -176,3 +179,8 @@ class Tests(unittest.TestCase):
             "रिफंड पाने के लिए क्यूआर स्कैन न करें",
         ]:
             self.assertNotEqual(scan(s)["level"], "High risk")
+
+    def test_host_does_not_choose_advice(self):
+        result = scan("Winter sale at https://parcel.example/gift")
+        self.assertEqual(result["context"], "Shopping offer")
+        self.assertEqual(result["hosts"], ["parcel.example"])
