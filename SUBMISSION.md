@@ -6,7 +6,7 @@ During winter shopping season, a family expecting several deliveries can easily 
 
 We built a Python scanner and web interface. A small Naive Bayes classifier trained on original synthetic examples works alongside explicit rules. People see the words behind the warning and a way to check independently. Even a routine-looking message cannot establish who sent it.
 
-We use the open-source AWS CLI to package the detector as an inline AWS Lambda function in CloudFormation. Our demo shows the offline build and a local invocation of the extracted handler. The web bridge supports AWS CLI invocation against a local adapter or a private Lambda in Mumbai. We tested the detector and package locally. Cloud deployment and browser integration remain unverified.
+We use the open-source AWS CLI to package the detector as an inline AWS Lambda function in CloudFormation. Our demo shows the offline build and a local invocation of the extracted handler. The web bridge supports AWS CLI invocation against a local adapter or a private Lambda in Mumbai. We tested the detector and package locally. Playwright verified all six examples in Chromium and tested desktop and mobile layouts. Cloud deployment remains unverified.
 
 AI disclosure — OpenAI Codex assisted with research, code, tests, documentation and video generation. See README for dependency credits.
 

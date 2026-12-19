@@ -53,7 +53,7 @@ aws cloudformation delete-stack --stack-name festishield-demo --region ap-south-
 
 ## Evidence and credits
 
-The CLI tests and packaging ran locally. Browser launch and socket binding were blocked in the build environment. Cloud deployment is untested. Run python3 demo.py with Pillow, FFmpeg with libx264, and Noto Sans installed under /usr/share/fonts/noto to regenerate the silent MP4 from actual CLI output.
+The CLI tests and packaging ran locally. Chromium passed Playwright checks at 1366 and 390 pixels wide. The Playwright extension verified all six examples through the local AWS CLI bridge. Cloud deployment is untested. Run python3 demo.py with Pillow, FFmpeg with libx264, and Noto Sans installed under /usr/share/fonts/noto to regenerate the silent MP4 from actual CLI output.
 
 Design references include [FTC holiday parcel scams](https://consumer.ftc.gov/consumer-alerts/2024/12/scammers-are-delivering-phishing-messages-holiday-season), [NPCI fraud awareness](https://www.npci.org.in/fraud-awareness) and [India's reporting portal](https://cybercrime.gov.in/). All examples are synthetic. OpenAI Codex assisted with research, implementation, tests, documentation and the demo.
 
