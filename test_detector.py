@@ -128,6 +128,26 @@ class Tests(unittest.TestCase):
             with self.subTest(s=s):
                 self.assertEqual(scan(s)["level"], "Few indicators")
 
+    def test_safety_notice_with_exception(self):
+        for message in [
+            "Your OTP is 123456. Do not share it with anyone except me.",
+            "Never share your OTP with anyone other than us.",
+            "OTP 482910. Do not share it with anyone. Send it to me now.",
+        ]:
+            with self.subTest(message=message):
+                self.assertEqual(scan(message)["level"], "High risk")
+
+    def test_authority_discussion(self):
+        for message in [
+            "Police warn about digital arrest scams.",
+            "Our school is hosting a digital arrest awareness workshop.",
+            "This is an unsafe account.",
+            "We discussed safe account management today.",
+            "Police warn you never to pay anyone claiming digital arrest.",
+        ]:
+            with self.subTest(message=message):
+                self.assertNotEqual(scan(message)["level"], "High risk")
+
     def test_qr(self):
         r = scan("upi://pay?pa=demo@ybl&pn=Demo%20Shop&am=499&cu=INR")
         self.assertEqual(r["level"], "Review carefully")
