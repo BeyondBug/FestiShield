@@ -1,3 +1,4 @@
+import ast
 import subprocess, pathlib, os, json
 
 source = (
@@ -13,6 +14,11 @@ source = (
     .replace("from language_weights import language_score", "")
     .replace("from sms_model import sms_vote", "")
 )
+# Compact the generated inline code without changing its syntax tree.
+tree = ast.parse(source)
+source = ast.unparse(tree)
+if ast.dump(ast.parse(source)) != ast.dump(tree):
+    raise ValueError("Inline handler changed during formatting")
 template = (
     pathlib.Path("template.yaml")
     .read_text(encoding="utf-8")
@@ -49,7 +55,10 @@ subprocess.run(
     check=True,
 )
 
-package = json.loads(pathlib.Path("packaged.json").read_text(encoding="utf-8"))
+output = pathlib.Path("packaged.json")
+if output.stat().st_size > 51_200:
+    raise ValueError("Packaged template exceeds the CloudFormation request limit")
+package = json.loads(output.read_text(encoding="utf-8"))
 bundled = package["Resources"]["Detector"]["Properties"]["Code"]["ZipFile"]
 compile(bundled, "index.py", "exec")
 pathlib.Path(".runtime").mkdir(exist_ok=True)
