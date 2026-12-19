@@ -22,7 +22,7 @@ class Server(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             n=int(self.headers.get('Content-Length','0'))
-            if not 0<n<=60000 or self.headers.get_content_type()!='application/json': raise ValueError
+            if not 0<n<=60000 or (self.server is not runtime and self.headers.get_content_type()!='application/json'): raise ValueError
             payload=self.rfile.read(n)
             event=json.loads(payload)
             if self.server is runtime:
