@@ -3,12 +3,14 @@ import subprocess, pathlib, os, json
 source = (
     "\n".join(
         pathlib.Path(f).read_text()
-        for f in ["features.py", "sms_model.py", "detector.py", "linked.py", "watch.py"]
+        for f in ["features.py", "sms_model.py", "multilingual.py", "language_weights.py", "detector.py", "linked.py", "watch.py"]
     )
     .replace("from watch import watch_request", "")
     .replace("from linked import compare", "")
     .replace("from detector import scan, credit_claim", "")
     .replace("from features import features", "")
+    .replace("from multilingual import lang_features", "")
+    .replace("from language_weights import language_score", "")
     .replace("from sms_model import sms_vote", "")
 )
 template = (
