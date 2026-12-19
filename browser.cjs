@@ -51,6 +51,29 @@ const { AxeBuilder } = require("@axe-core/playwright");
         }
       }
       await snap("home");
+      const badges = await page
+        .locator("#examples button > i:first-child")
+        .evaluateAll((items) =>
+          items.map((item) => {
+            const css = getComputedStyle(item);
+            const glyph = getComputedStyle(item, "::before");
+            return [
+              css.width === css.height,
+              css.borderRadius,
+              css.backgroundColor,
+              glyph.backgroundColor,
+              glyph.maskImage,
+            ];
+          }),
+        );
+      assert.equal(badges.length, 6);
+      assert.equal(new Set(badges.map((item) => item[2])).size, 6);
+      for (const [square, radius, , ink, mask] of badges) {
+        assert(square);
+        assert.equal(radius, "50%");
+        assert.equal(ink, "rgb(255, 255, 255)");
+        assert.match(mask, /assets\/icons\//);
+      }
       if (width === 390 && capture)
         await page.screenshot({
           path: capture + "/mobile.png",
