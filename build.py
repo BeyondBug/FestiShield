@@ -43,6 +43,7 @@ subprocess.run(
         "AWS_SHARED_CREDENTIALS_FILE": os.devnull,
         "AWS_EC2_METADATA_DISABLED": "true",
     },
+    stdout=subprocess.PIPE,
     check=True,
 )
 
@@ -51,3 +52,5 @@ bundled = package["Resources"]["Detector"]["Properties"]["Code"]["ZipFile"]
 compile(bundled, "index.py", "exec")
 pathlib.Path(".runtime").mkdir(exist_ok=True)
 pathlib.Path(".runtime/index.py").write_text(bundled)
+
+print("Packaged the Lambda handler locally in .runtime/index.py.")
