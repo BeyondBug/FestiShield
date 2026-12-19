@@ -42,6 +42,7 @@ const { AxeBuilder } = require("@axe-core/playwright");
             "parcel",
             "linked",
             "refundCard",
+            "bengali",
             "replacement",
             "compare",
             "help",
@@ -64,6 +65,10 @@ const { AxeBuilder } = require("@axe-core/playwright");
         }
       }
       await snap("home");
+      if (width <= 390) {
+        const demo = await page.locator("#refundDemo").boundingBox();
+        assert(demo.y + demo.height <= 568);
+      }
       const badges = await page
         .locator("#examples button > i:first-child")
         .evaluateAll((items) =>
@@ -126,6 +131,18 @@ const { AxeBuilder } = require("@axe-core/playwright");
         }
         await click("#again");
         assert.equal(await page.locator("#msg").inputValue(), "");
+      }
+      if (width === 1440 || width === 320) {
+        await page.fill("#msg", "আপনার ব্যাংক অ্যাকাউন্ট বন্ধ হবে, এখনই ক্লিক করুন https://bank.example");
+        await check("High risk");
+        assert.match(await page.innerText("#bangla"), /উচ্চ ঝুঁকি/);
+        await snap("bengali");
+        await click("#again");
+        await page.fill("#msg", "আপনি কেমন আছেন");
+        await check("Few indicators");
+        assert.match(await page.innerText("#bangla"), /যাচাই/);
+        await click("#again");
+        assert.equal(await page.textContent("#bangla"), "");
       }
       for (const name of ["guide", "how", "help"]) {
         await click("nav [data-dialog=" + name + "]");
@@ -207,6 +224,9 @@ im.save('${temp}/image.png')`,
       await click("#runCase");
       await page.locator("#caseResults").waitFor({ timeout: 16000 });
       await snap("linked");
+      assert(await page.locator(".route span").evaluateAll(
+        labels => labels.every(el => el.scrollWidth <= el.clientWidth),
+      ));
       assert.equal(await page.innerText("#caseVerdict h3"), "High risk");
       assert.equal(await page.locator(".route").count(), 2);
       assert.deepEqual(
@@ -229,6 +249,7 @@ im.save('${temp}/image.png')`,
       assert.equal(await page.locator("#recovery input:checked").count(), 0);
       await click("#close");
       await click("#editCase");
+      assert(await page.locator(".source:first-child textarea:focus").count());
       await click("#eraseCase");
       assert.deepEqual(
         await page

@@ -72,13 +72,19 @@
     box.maxLength = 4000;
     box.placeholder = "Paste a message or read an image below";
     box.spellcheck = false;
-    box.oninput = sync;
+    let readVersion = 0;
+    box.oninput = () => {
+      readVersion++;
+      sync();
+    };
     row.className = "source";
     bar.className = "caseBar";
     remove.className = "remove";
     remove.onclick = () => {
+      const index = fields().indexOf(box);
       row.remove();
       sync();
+      (fields()[index] || fields().at(-1)).focus();
     };
     bar.append(label, remove);
     row.append(bar, box);
@@ -105,17 +111,18 @@
           !confirm("Replace this item with text from the image?")
         )
           return;
-        const token = ++generation;
+        const token = ++readVersion;
+        generation++;
         upload.disabled = true;
         status("Reading locally…");
         try {
           const r = await request("/extract/" + kind, f.type, f);
-          if (token !== generation) return;
+          if (token !== readVersion || !box.isConnected) return;
           box.value = r.text;
           sync();
           status("Check the extracted text before comparing.");
         } catch (e) {
-          if (token === generation) status(e.message);
+          if (token === readVersion && box.isConnected) status(e.message);
         } finally {
           upload.disabled = false;
         }
@@ -160,6 +167,13 @@
     status("");
   }
   $("compare").onclick = $("fromReport").onclick = enter;
+  const narrow = matchMedia("(max-width: 820px)");
+  function placeDemo() {
+    if (narrow.matches) $("composer").prepend($("refundDemo"));
+    else $("examples").before($("refundDemo"));
+  }
+  narrow.addEventListener("change", placeDemo);
+  placeDemo();
   $("refundDemo").onclick = () => {
     if (busy || msg.value) return;
     enter();
@@ -186,6 +200,7 @@
     resetResults();
     $("caseResults").hidden = true;
     show($("caseEditor"));
+    fields()[0].focus();
   };
   $("caseHelp").onclick = () =>
     document.querySelector('nav [data-dialog="help"]').click();
@@ -361,6 +376,8 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
   $("runCase").onclick = async () => {
+    if (list.querySelector("button:disabled"))
+      return status("Wait for the images to finish reading before comparing.");
     const values = fields().map((b) => b.value.trim());
     if (values.some((v) => !v) || values.join("").length > 4000)
       return status(

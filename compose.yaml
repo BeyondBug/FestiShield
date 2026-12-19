@@ -31,6 +31,7 @@ services:
       timeout: 2s
       retries: 20
   detector:
+    restart: "on-failure:3"
     <<: *runtime
     depends_on:
       retention:

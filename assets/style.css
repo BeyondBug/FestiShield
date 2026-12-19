@@ -1033,6 +1033,13 @@ mark {
   content: "−";
 }
 @media (max-width: 820px) {
+  #refundDemo {
+    width: 100%;
+    margin-bottom: 12px;
+  }
+  #refundDemo, #report .switch button, #case .link, .source button {
+    min-height: 44px;
+  }
   .caseGrid {
     grid-template-columns: 1fr;
     gap: 22px;
@@ -1143,7 +1150,8 @@ mark {
     font-size: 14px;
   }
   .route span {
-    width: 48px;
+    width: 56px;
+    white-space: nowrap;
   }
   .route i {
     width: 34px;
