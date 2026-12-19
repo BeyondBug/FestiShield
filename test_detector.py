@@ -1,4 +1,4 @@
-import unittest, json, re, pathlib, subprocess
+import unittest, json, os, re, pathlib, subprocess, sys
 from detector import scan, handler
 
 
@@ -6,7 +6,7 @@ class Tests(unittest.TestCase):
     def test_examples(self):
         samples = re.findall(
             r"""^\s*(\w+):\s*['"]([^'"]+)['"]""",
-            pathlib.Path("assets/app.js").read_text().split("const labels")[0],
+            pathlib.Path("assets/app.js").read_text(encoding="utf-8").split("const labels")[0],
             re.M,
         )
         self.assertEqual(len(samples), 6)
@@ -50,8 +50,8 @@ class Tests(unittest.TestCase):
         self.assertEqual(scan("See you at the winter market")["model"], "Routine-like")
 
     def test_packaging(self):
-        subprocess.run(["python3", "build.py"], check=True)
-        code = json.loads(pathlib.Path("packaged.json").read_text())["Resources"][
+        subprocess.run([sys.executable, "build.py"], check=True)
+        code = json.loads(pathlib.Path("packaged.json").read_text(encoding="utf-8"))["Resources"][
             "Detector"
         ]["Properties"]["Code"]["ZipFile"]
         self.assertIn("def sms_vote", code)
@@ -92,7 +92,7 @@ class Tests(unittest.TestCase):
 
         def invoke(args, input, **kwargs):
             self.assertIn("--no-sign-request", args)
-            self.assertEqual(kwargs["env"]["AWS_CONFIG_FILE"], "/dev/null")
+            self.assertEqual(kwargs["env"]["AWS_CONFIG_FILE"], os.devnull)
             self.assertNotIn("AWS_PROFILE", kwargs["env"])
             response = post(
                 app.runtime, "/2015-03-31/functions/festishield/invocations", input
@@ -105,6 +105,48 @@ class Tests(unittest.TestCase):
         ):
             res = post(object(), "/scan", b'{"message":"send OTP"}')
             self.assertEqual(json.loads(res)["level"], "High risk")
+
+    def test_genuine_otp_notice_is_not_high_risk(self):
+        for s in [
+            "Your OTP for login is 482910. Do not share it with anyone. - HDFC Bank",
+            "Never share this code with anyone. OTP 123456 is valid for 5 minutes.",
+        ]:
+            with self.subTest(s=s):
+                self.assertNotEqual(scan(s)["level"], "High risk")
+        # An instruction to hand the code over must still be caught.
+        self.assertEqual(scan("Share your OTP with us to get refund")["level"], "High risk")
+
+    def test_digital_arrest_scripts(self):
+        for s in [
+            "This is CBI officer. Your Aadhaar is linked to money laundering. Stay on video call, do not tell anyone, transfer funds to safe RBI account",
+            "Customs officer: your parcel has illegal items, you will be arrested unless you pay a fine now",
+            "You are under digital arrest. Do not disconnect the call.",
+        ]:
+            with self.subTest(s=s):
+                self.assertEqual(scan(s)["level"], "High risk")
+        for s in ["Police arrested two men in the city on Tuesday after a robbery.", "Hi, dinner at 8?"]:
+            with self.subTest(s=s):
+                self.assertEqual(scan(s)["level"], "Few indicators")
+
+    def test_safety_notice_with_exception(self):
+        for message in [
+            "Your OTP is 123456. Do not share it with anyone except me.",
+            "Never share your OTP with anyone other than us.",
+            "OTP 482910. Do not share it with anyone. Send it to me now.",
+        ]:
+            with self.subTest(message=message):
+                self.assertEqual(scan(message)["level"], "High risk")
+
+    def test_authority_discussion(self):
+        for message in [
+            "Police warn about digital arrest scams.",
+            "Our school is hosting a digital arrest awareness workshop.",
+            "This is an unsafe account.",
+            "We discussed safe account management today.",
+            "Police warn you never to pay anyone claiming digital arrest.",
+        ]:
+            with self.subTest(message=message):
+                self.assertNotEqual(scan(message)["level"], "High risk")
 
     def test_qr(self):
         r = scan("upi://pay?pa=demo@ybl&pn=Demo%20Shop&am=499&cu=INR")

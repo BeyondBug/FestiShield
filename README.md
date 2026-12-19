@@ -210,7 +210,7 @@ python -m unittest -v
 python evaluate.py
 ```
 
-The 38 unit tests include an HTTP check, packaging with the AWS CLI and execution of the extracted handler. The [44 synthetic scenarios](scenarios.json) helped tune the rules. The baseline missed five expected high warnings and raised ten extra ones. All 44 now match the expected high or below-high group.
+The 42 unit tests include an HTTP check, packaging with the AWS CLI and execution of the extracted handler. The [44 synthetic scenarios](scenarios.json) helped tune the rules. The baseline missed five expected high warnings and raised ten extra ones. All 44 now match the expected high or below-high group.
 
 ### Browser and database checks
 

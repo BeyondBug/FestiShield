@@ -8,6 +8,12 @@ def instructions(text):
     """Remove specific safety phrases, keeping subsequent instructions intact."""
     secret = r"(?:(?:your |a |an )?(?:upi )?(?:otp|pin|password|passcode|cvv)\b)"
     negative = r"(?:never|do not|don.t|do not need to|don.t need to|do not ask you to|won.t ask you to)"
+    # Keep the request verb when a supposed safety notice grants an exception.
+    text = re.sub(
+        rf"\b{negative} (?=(?:share|send|give|tell|disclose|forward)\b[^.!?;\n]{{0,90}}\b(?:except|apart from|other than|but me|but us)\b)",
+        "",
+        text,
+    )
     for phrase in (
         rf"\b{secret} (?:kabhi (?:bhi )?)?(?:kisi ko )?share (?:mat|nahi|na) (?:karo|karein|karna)\b",
         r"(?:पिन|ओटीपी) (?:कभी )?साझा (?:न|मत) (?:करें|करना)",
@@ -20,6 +26,7 @@ def instructions(text):
         r"\b(?:fee|charge) (?:is |was |has been )?(?:already )?paid\b",
         r"(?:पिन|ओटीपी) (?:न|मत) (?:डालें|भेजें|बताएं|दें)",
         rf"(?:never|do not|don.t) (?:share|enter|send) {secret}(?:(?:, | or | and ){secret})*",
+        rf"{negative} (?:give|tell|disclose|share|send|forward) (?:it|this|that|them|this code|the code|these codes?)(?: to| with)? (?:anyone|anybody|any one|others|a caller|callers)",
         rf"no {secret} (?:is )?(?:needed|required)",
         rf"{secret} (?:is )?not (?:needed|required)",
     ):
@@ -129,7 +136,7 @@ def scan(raw):
     secret = re.search(r"\b(?:otp|cvv|password|pin|passcode)\b|ओटीपी|पिन", actionable)
     if secret:
         request = re.search(
-            r"\b(?:send|tell|give|disclose|share|enter|provide|reply|verify|receive|claim|refund|daalo|bhejo|batao)\b|भेज|बताओ|डाल",
+            r"\b(?:send|tell|give|disclose|share|forward|enter|provide|reply|verify|receive|claim|refund|daalo|bhejo|batao)\b|भेज|बताओ|डाल",
             actionable,
         )
         if request or not re.search(
@@ -208,6 +215,36 @@ def scan(raw):
         6,
         actionable,
     )
+    # A direct threat or a claimed authority coercing the recipient.
+    threat = re.search(
+        r"\byou(?: are|['’]re| have been| will be) (?:now )?(?:under digital arrest|digitally arrested)\b",
+        prose,
+    )
+    if not threat and re.search(
+        r"\b(?:cbi|enforcement directorate|narcotics|customs|cyber ?crime|trai|police|ed officer)\b",
+        prose,
+    ):
+        directed = re.search(
+            r"\b(?:you(?:['’]re| are| will be| face)|your (?:aadhaar|account|name|parcel|number))\b"
+            r"[^.!?;]{0,80}\b(?:arrest(?:ed)?|money laundering|warrant|legal action)\b"
+            r"|\b(?:arrest you|warrant (?:for|against) you)\b",
+            prose,
+        )
+        demand = re.search(
+            r"\b(?:transfer|deposit|pay|video call|stay on (?:the )?(?:call|line)|safe (?:rbi |government |secure )?account|verify)\b",
+            prose,
+        )
+        if directed and demand:
+            threat = directed
+    if threat:
+        hits.append(
+            dict(
+                title="Authority impersonation",
+                quote=threat[0][:45],
+                why="An arrest threat can pressure you to pay or stay on a call. Hang up and contact the agency through an independently verified number.",
+                points=6,
+            )
+        )
     flag(
         r"forward (?:this )?to \d+|share (?:this )?with \d+",
         "Chain message",
