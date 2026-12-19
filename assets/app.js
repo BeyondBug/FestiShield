@@ -62,6 +62,7 @@ function notice(text = "") {
 }
 function change() {
   revision++;
+  $("refundDemo").hidden = !!msg.value;
   notice();
   $("count").textContent =
     msg.value.length.toLocaleString("en-US") + " / 4,000";
@@ -119,6 +120,13 @@ $("mask").onclick = () => {
 };
 $("clear").onclick = () => {
   msg.value = "";
+  $("bangla").hidden = true;
+  $("bangla").textContent = "";
+  window.privateWatch?.reset();
+  window.speechSynthesis?.cancel();
+  for (const name of ["details", "links", "hits", "evidence", "feedback", "content"])
+    $(name).replaceChildren();
+  warning = reading = "";
   change();
   msg.focus();
 };
@@ -137,17 +145,12 @@ $("paste").onclick = async () => {
   }
 };
 function back(clear = false) {
+  window.privateWatch?.reset();
   window.speechSynthesis?.cancel();
   $("report").hidden = true;
   $("composer").hidden = false;
   $("samples").hidden = false;
-  if (clear) {
-    $("clear").click();
-    for (const name of ["details", "links", "hits", "evidence", "feedback"])
-      $(name).replaceChildren();
-    $("content").replaceChildren();
-    warning = reading = "";
-  }
+  if (clear) $("clear").click();
   tab("text");
   msg.focus();
   $("composer").scrollIntoView({ block: "nearest" });
@@ -155,6 +158,7 @@ function back(clear = false) {
 $("back").onclick = () => back();
 $("again").onclick = () => back(true);
 function loadExample(key) {
+  if (!$("case").hidden) window.exitComparison();
   if ($("modal").open) $("modal").close();
   back();
   msg.value = examples[key];
@@ -187,12 +191,15 @@ document.querySelectorAll("[data-dialog]").forEach((b) => {
         $("content").append(d);
       });
     } else $("content").append($(key).content.cloneNode(true));
+    if (key === "help") startRecovery();
     if (key === "how")
       $("privacyText").textContent =
         "Images are read locally. " +
         (cloud
           ? "Checked text is sent to AWS Lambda in Mumbai."
-          : "Text is processed on this device through the AWS CLI and a local Lambda adapter.") +
+          : document.body.dataset.runtime === "AWS LOCAL"
+            ? "The AWS CLI invokes a local Lambda emulator. Only destinations you choose to remember are stored as keyed fingerprints in DynamoDB Local for seven days."
+            : "Text is processed on this device through the AWS CLI and a local Lambda adapter.") +
         " The app keeps no scan history.";
     iconize();
     $("modal").showModal();
@@ -275,6 +282,13 @@ function render(r) {
       : low
         ? "We found no strong warning signs. "
         : "Verify this before acting. ") + r.step;
+  const bangla = $("bangla");
+  bangla.hidden = !/[অ-হ]/u.test(msg.value);
+  bangla.textContent = bangla.hidden ? "" : high
+    ? "উচ্চ ঝুঁকি। লিংকে চাপ দেবেন না। ওটিপি বা পিন কাউকে দেবেন না। পরিচিত নম্বরে যোগাযোগ করুন।"
+    : low
+      ? "ঝুঁকির স্পষ্ট লক্ষণ মেলেনি। তবুও টাকা পাঠানোর আগে পরিচয় যাচাই করুন।"
+      : "সতর্ক থাকুন। মেসেজের লিংক না খুলে সরাসরি অফিসিয়াল অ্যাপে যাচাই করুন।";
   const info = [];
   if (r.payment) {
     const { pa, pn, am, cu } = r.payment;
@@ -350,6 +364,7 @@ function render(r) {
   reading = warning;
   $("feedback").textContent = "";
   $("listen").hidden = !window.speechSynthesis;
+  window.privateWatch?.review([r], $("watchSingle"));
   $("report").focus({ preventScroll: true });
   $("report").scrollIntoView({ block: "start" });
 }
@@ -413,9 +428,9 @@ const hindi = {
   "General message":
     "भरोसेमंद नंबर पर खुद संपर्क करके पुष्टि करें। अनजान लिंक न खोलें और ओटीपी साझा न करें।",
 };
-$("family").onclick = async () => {
-  const ctx = $("category").textContent,
-    level = $("level").textContent;
+$("family").onclick = () =>
+  makeFamilyCard($("category").textContent, $("level").textContent, $("step").textContent);
+async function makeFamilyCard(ctx, level, advice) {
   const canvas = node("canvas", "");
   canvas.width = 1080;
   canvas.height = 1080;
@@ -453,7 +468,7 @@ $("family").onclick = async () => {
     }
     c.fillText(line, 64, y);
   }
-  paragraph($("step").textContent, "500 42px DM", 403);
+  paragraph(advice, "500 42px DM", 403);
   paragraph(hindi[ctx], "500 46px Hindi", 711);
   c.fillStyle = "#10284b";
   c.fillRect(0, 954, 1080, 126);
@@ -463,7 +478,7 @@ $("family").onclick = async () => {
   a.href = canvas.toDataURL();
   canvas.setAttribute(
     "aria-label",
-    level + ". " + $("step").textContent + " " + hindi[ctx],
+    level + ". " + advice + " " + hindi[ctx],
   );
   $("content").replaceChildren(
     canvas,
@@ -589,3 +604,76 @@ $("practice").onclick = () => {
   next();
   $("modal").showModal();
 };
+
+function startRecovery() {
+  const bank =
+    "Contact your bank using the official app or the number on your card. Ask it to protect the affected account.";
+  const evidence =
+    "Keep the messages, sender details, transaction IDs and screenshots for your report.";
+  const update =
+    "From a trusted device, change affected passwords and any reused passwords. Sign out unfamiliar sessions.";
+  const steps = {
+    paid: [
+      bank,
+      "Report the transaction to your bank or payment provider immediately. Ask if it can be stopped or reversed.",
+      "Call 1930 and report the fraud on the national cybercrime portal.",
+      evidence,
+    ],
+    code: [
+      "Contact the affected service through its official support channel. For banking details, call your bank immediately.",
+      update,
+      "Check recent transactions and account activity. If money moved, follow the payment checklist.",
+      evidence,
+    ],
+    link: [
+      "Close the page without providing information or opening downloads.",
+      "If you entered credentials, switch to the password checklist. If you installed software, switch to the app checklist.",
+      "Update your device security software and run a scan.",
+    ],
+    app: [
+      "End any remote session. Stop using the affected device for banking until it has been checked.",
+      "From another trusted device, contact your bank and check recent account activity.",
+      update,
+      "Update security software and run a scan. Contact trusted technical support for help removing suspicious software.",
+    ],
+    nothing: [
+      "Avoid the link and do not reply with personal information.",
+      "Verify the claim through a contact or app you already trust.",
+      "Report the message as spam and block the sender if appropriate.",
+    ],
+  };
+  const completed = new Set();
+  function draw() {
+    const choice = $("incident").value;
+    const panel = $("recovery");
+    panel.replaceChildren();
+    function progress() {
+      const count = panel.querySelectorAll("input:checked").length;
+      $("progress").textContent =
+        count +
+        " of " +
+        steps[choice].length +
+        " steps checked · Closes without saving";
+    }
+    for (const [n, text] of steps[choice].entries()) {
+      const id = choice + n,
+        label = node("label", ""),
+        input = node("input", "");
+      input.type = "checkbox";
+      input.checked = completed.has(id);
+      input.onchange = () => {
+        if (input.checked) completed.add(id);
+        else completed.delete(id);
+        progress();
+      };
+      label.append(input, node("span", text));
+      panel.append(label);
+    }
+    progress();
+  }
+  $("incident").onchange = draw;
+  draw();
+}
+$("modal").addEventListener("close", () => {
+  $("content").replaceChildren();
+});

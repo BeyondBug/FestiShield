@@ -2,7 +2,7 @@
   "name": "festishield-browser-checks",
   "private": true,
   "scripts": {
-    "test": "node browser.cjs"
+    "test": "node concurrent.cjs && node interaction.cjs && node browser.cjs"
   },
   "devDependencies": {
     "playwright-core": "1.64.1",

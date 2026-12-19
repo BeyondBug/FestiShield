@@ -26,7 +26,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y tesseract-ocr-eng tesseract-ocr zbar-tools qrencode fonts-noto-core
-          python -m pip install -r requirements.txt pip-audit
+          python -m pip install -r requirements.txt pip-audit cfn-lint
           npm ci --ignore-scripts
       - name: Audit dependencies
         run: |
@@ -36,10 +36,19 @@ jobs:
         run: |
           aws --version
           python -m unittest -v
+          cfn-lint packaged.json -r ap-south-1
+      - name: Start isolated AWS emulators and verify watch retention
+        run: |
+          python local_stack.py --build-only
+          docker compose exec -T retention python - < verify_local.py
       - name: Test Chromium workflows and accessibility
         run: |
-          python app.py &
+          python app.py --aws-local &
           server=$!
           trap 'kill "$server"' EXIT
           curl --retry-connrefused --retry 5 -fsS http://127.0.0.1:8080/ >/dev/null
-          CHROMIUM="$(command -v google-chrome)" npm test
+          REQUIRE_AWS_LOCAL=1 CHROMIUM="$(command -v google-chrome)" npm test
+
+      - name: Stop job-local containers
+        if: always()
+        run: docker compose down
