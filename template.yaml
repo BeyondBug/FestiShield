@@ -1,0 +1,23 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Resources:
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+  Detector:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: festishield
+      Runtime: python3.13
+      Role: !GetAtt ExecutionRole.Arn
+      Code:
+        ZipFile: |
+          # INSERT
+      Handler: index.handler
+      Timeout: 5
+      MemorySize: 128

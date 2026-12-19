@@ -62,14 +62,14 @@ def scan(raw):
         ('donat|charity|relief|दान','Charity appeal','Look up the organisation independently and confirm its donation channel.'),
         ('cashback|refund|upi|रिफंड','Digital payment','Check your bank app directly. Receiving money does not require a UPI PIN.'),
         ('gift|prize|voucher|winner|इनाम','Gift or prize','Check rewards directly in the issuer’s official app.'),
-        ('sale|discount|off|shopping','Shopping offer','Find the seller independently and compare the offer there.')
+        ('sale|discount|offer|shopping','Shopping offer','Find the seller independently and compare the offer there.')
     ] if re.search(p,s)),('General message','Confirm through a contact method you already trust.'))
     warning=re.search(r'never share|do not share|don.t share|कभी न',s)
-    if not warning or re.search('but |instead|however',s):
+    if not warning or re.search(r"but |instead|however|(?:send|enter|provide|reply|bhejo).{0,22}(?:otp|pin|password)",s):
         flag(r'\b(?:otp|cvv|password|pin|passcode)\b|ओटीपी|पिन','Sensitive information','Keep login codes and payment credentials private.',6 if re.search('send|share|enter|provide|reply|verify|receive|claim|refund|भेज|बताओ|daalo|bhejo',s) else 3)
-    flag(r'pay\b|fee\b|charge\b|advance|transfer|भुगतान|भेजें','Payment request','An unexpected payment can be a way to collect money or card details.',4 if context in ('Parcel delivery','Gift or prize') else 3)
+    flag(r'\bpay\b|\bfee\b|\bcharge\b|advance|transfer|भुगतान|भेजें','Payment request','An unexpected payment can be a way to collect money or card details.',4 if context in ('Parcel delivery','Gift or prize') else 3)
     flag(r'urgent\w*|immediately|last chance|expires?|within \d+|right now|तुरंत|abhi','Time pressure','Short deadlines can push you to act before checking.',2)
-    flag(r'won\b|winner|claim|free gift|cashback|[89]\d%|इनाम|जीता','Reward bait','Unexpected rewards or extreme discounts deserve a second check.',2)
+    flag(r'\bwon\b|winner|claim|free gift|cashback|[89]\d%|इनाम|जीता','Reward bait','Unexpected rewards or extreme discounts deserve a second check.',2)
     flag(r'\bqr\b|upi://|[\w.-]+@(?:ok\w+|ybl|paytm|ibl|axl|upi)\b','Direct payment route','Check the recipient separately before authorising any payment.',3)
     flag(r'kyc|suspend\w*|blocked|verify your account|update address','Account pressure','Go directly to the provider to check for actual restrictions.',3)
     flag(r'bit\.ly|tinyurl\.com|t\.co/|xn--|https?://[\d.]{7,}|https?://[^/\s]+@','Obscured destination','The visible address can hide where you would land.',3)
