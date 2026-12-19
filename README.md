@@ -2,6 +2,8 @@
 
 [Watch the narrated demo](docs/FestiShield.mp4) · [Mobile view](docs/mobile.webp) · [Submission checklist](SUBMISSION.md)
 
+[External SMS evaluation and limitations](docs/BENCHMARK.md) · 30,778 messages after filtering
+
 **The message promises you ₹499. The QR asks you to send ₹499.** FestiShield compares related messages, screenshots and UPI requests to show which way money would move. It also checks individual messages and helps families share advice without forwarding the original content.
 
 ![The FestiShield text, screenshot and QR scanner](docs/home.webp)
@@ -114,7 +116,7 @@ To reproduce, install requirements-train.txt in a separate environment and run p
 
 Run `python evaluate.py` to check 44 synthetic situations across 36 single messages and eight comparisons. The [original cases](scenarios.json) were committed at 58666d9 before adjusting the rules. The baseline missed five of 21 expected high warnings and raised ten extra high warnings on the other 23 cases. The revised handler matches all 44 expectations in both the package and the local AWS runtime. The test combines Review carefully and Few indicators into one group. These cases guided tuning and cannot estimate real-world accuracy.
 
-Run python -m unittest -v for 32 checks including an in-memory HTTP test, a real AWS CLI packaging run and execution of the extracted handler. For browser checks, leave the local server running. Use Node 22.12+, Chromium, qrencode, and a system installation of Noto Sans Regular. Set CHROMIUM if the executable is outside /usr/bin/chromium.
+Run python -m unittest -v for 33 checks including an in-memory HTTP test, a real AWS CLI packaging run and execution of the extracted handler. For browser checks, leave the local server running. Use Node 22.12+, Chromium, qrencode, and a system installation of Noto Sans Regular. Set CHROMIUM if the executable is outside /usr/bin/chromium.
 
 ```sh
 npm ci

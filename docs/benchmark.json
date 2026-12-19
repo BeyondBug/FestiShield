@@ -1,0 +1,119 @@
+{
+  "Bengali test": {
+    "by_language": {
+      "Banglish/normal": {
+        "Few indicators": 127,
+        "Review carefully": 3
+      },
+      "Banglish/promo": {
+        "Few indicators": 49,
+        "Review carefully": 40
+      },
+      "Banglish/smish": {
+        "Few indicators": 42,
+        "High risk": 13,
+        "Review carefully": 85
+      },
+      "Bengali/normal": {
+        "Review carefully": 128
+      },
+      "Bengali/promo": {
+        "Few indicators": 19,
+        "Review carefully": 69
+      },
+      "Bengali/smish": {
+        "Few indicators": 21,
+        "Review carefully": 117
+      },
+      "CodeMix/normal": {
+        "Few indicators": 89,
+        "Review carefully": 28
+      },
+      "CodeMix/promo": {
+        "Few indicators": 30,
+        "Review carefully": 47
+      },
+      "CodeMix/smish": {
+        "Few indicators": 33,
+        "High risk": 9,
+        "Review carefully": 92
+      },
+      "English/normal": {
+        "Few indicators": 106,
+        "Review carefully": 14
+      },
+      "English/promo": {
+        "Few indicators": 42,
+        "High risk": 1,
+        "Review carefully": 43
+      },
+      "English/smish": {
+        "Few indicators": 17,
+        "High risk": 10,
+        "Review carefully": 113
+      }
+    },
+    "counts": {
+      "conflicting_groups": 0,
+      "raw": 1401,
+      "repeats": 14,
+      "tested": 1387
+    },
+    "levels": {
+      "normal": {
+        "Few indicators": 322,
+        "Review carefully": 173
+      },
+      "promo": {
+        "Few indicators": 140,
+        "High risk": 1,
+        "Review carefully": 199
+      },
+      "smish": {
+        "Few indicators": 113,
+        "High risk": 32,
+        "Review carefully": 407
+      }
+    }
+  },
+  "Mendeley": {
+    "counts": {
+      "conflicting_groups": 7,
+      "overlap": 4605,
+      "raw": 5971,
+      "repeats": 108,
+      "tested": 1251
+    },
+    "levels": {
+      "ham": {
+        "Few indicators": 693,
+        "Review carefully": 42
+      },
+      "smishing": {
+        "Few indicators": 14,
+        "High risk": 51,
+        "Review carefully": 237
+      },
+      "spam": {
+        "Few indicators": 29,
+        "High risk": 7,
+        "Review carefully": 178
+      }
+    }
+  },
+  "NCSU": {
+    "counts": {
+      "conflicting_groups": 0,
+      "raw": 68029,
+      "repeats": 39889,
+      "tested": 28140
+    },
+    "levels": {
+      "phishing": {
+        "Few indicators": 273,
+        "High risk": 620,
+        "Review carefully": 27247
+      }
+    }
+  }
+}
