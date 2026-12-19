@@ -120,6 +120,11 @@ $("mask").onclick = () => {
 };
 $("clear").onclick = () => {
   msg.value = "";
+  window.privateWatch?.reset();
+  window.speechSynthesis?.cancel();
+  for (const name of ["details", "links", "hits", "evidence", "feedback", "content"])
+    $(name).replaceChildren();
+  warning = reading = "";
   change();
   msg.focus();
 };
@@ -143,13 +148,7 @@ function back(clear = false) {
   $("report").hidden = true;
   $("composer").hidden = false;
   $("samples").hidden = false;
-  if (clear) {
-    $("clear").click();
-    for (const name of ["details", "links", "hits", "evidence", "feedback"])
-      $(name).replaceChildren();
-    $("content").replaceChildren();
-    warning = reading = "";
-  }
+  if (clear) $("clear").click();
   tab("text");
   msg.focus();
   $("composer").scrollIntoView({ block: "nearest" });
