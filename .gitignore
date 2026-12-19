@@ -8,3 +8,4 @@ node_modules/
 .venv/
 captures/
 .ruff_cache/
+.playwright-mcp/

@@ -36,7 +36,10 @@ r, c, v = zip(
     *[(i, k, val) for i, key in enumerate(keys) for k, val in features(key).items()]
 )
 X = csr_matrix((v, (r, c)), shape=(len(keys), DIM))
-model = LogisticRegression(C=30, max_iter=400, tol=1e-7).fit(X[a], y[a])
+from threadpoolctl import threadpool_limits
+
+with threadpool_limits(limits=1):
+    model = LogisticRegression(C=30, max_iter=400, tol=1e-7).fit(X[a], y[a])
 scale = max(abs(model.coef_[0])) / 127
 q = np.round(model.coef_[0] / scale).astype("int8")
 bias = float(model.intercept_[0])
