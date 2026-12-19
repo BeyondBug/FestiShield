@@ -6,7 +6,7 @@ During winter sales, a refund message and a payment QR can each look routine. To
 
 Check two to five related items in one scan, see which details changed, and inspect every warning. The app compares payment direction, amounts, recipients and repeated destinations. It also reads screenshots and QR codes locally, generates English and Hindi advice cards, and offers practice cases and five recovery checklists.
 
-The scanner combines rules with logistic regression trained on 4,109 historical SMS texts. On a separate 1,028-message test split the classifier detected 109 of 124 spam messages and flagged one ordinary message. This measures SMS spam only. We do not claim accuracy for modern fraud.
+FestiShield combines two compact local models with rules. On 642 held-out multilingual texts, phishing misses fell from 57 to 9 and ordinary messages sent to review fell from 81 to 12. Of 247 phishing examples, 102 reached High risk. One promotion also received High risk. The sample comes from the same dataset as the multilingual training split. See the [evaluation](docs/MULTILINGUAL.md) for limits and sources.
 
 A parcel scam and a holiday sale can reuse a website. With permission, FestiShield remembers a keyed fingerprint for seven days and flags a repeat, without saving messages or raw addresses. A match is a reminder to verify the seller.
 

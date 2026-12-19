@@ -68,9 +68,9 @@ scenes = [
         "Try six short decisions with your family. You get an explanation after every choice. No sign in, no score history, and no messages sent.",
     ),
     (
-        "how",
-        "Measure the limits",
-        "We trained a small classifier on historical text messages. It caught 109 of 124 spam texts in our test split. This measures spam, not modern fraud. Rules check for payment tricks separately.",
+        "bengali",
+        "Warnings in Bengali",
+        "We added a multilingual model. On 247 held out phishing texts, 102 got high risk, 136 needed review, and nine were missed. One promotion also got high risk.",
     ),
     (
         "aws",
