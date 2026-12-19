@@ -37,7 +37,15 @@ const { AxeBuilder } = require("@axe-core/playwright");
         );
         if (
           width === 1440 &&
-          ["home", "parcel", "linked", "compare", "help"].includes(name)
+          [
+            "home",
+            "parcel",
+            "linked",
+            "compare",
+            "help",
+            "repeat",
+            "awsLocal",
+          ].includes(name)
         ) {
           await page.evaluate(() =>
             Promise.allSettled(document.getAnimations().map((a) => a.finished)),
@@ -227,6 +235,60 @@ im.save('${temp}/image.png')`,
         ["", ""],
       );
       await click("#exitCase");
+      const local =
+        (await page.locator("body").getAttribute("data-runtime")) ===
+        "AWS LOCAL";
+      if (process.env.REQUIRE_AWS_LOCAL) assert(local);
+      if (local && [1440, 390].includes(width)) {
+        await click("#systemView");
+        await page.locator(".healthStep").first().waitFor();
+        assert.match(await page.innerText("#content"), /ACTIVE/);
+        await snap("awsLocal");
+        await click("#close");
+        assert.equal(
+          await page.evaluate(() =>
+            localStorage.getItem("festishield.watch.v1"),
+          ),
+          null,
+        );
+        const watchCalls = [];
+        page.on("request", (req) => {
+          if (req.url().endsWith("/watch")) watchCalls.push(req.postData());
+        });
+        await page.locator("#examples button").first().click();
+        await check("High risk");
+        await click("#watchSingle button");
+        await page.getByText("Forget", { exact: true }).waitFor();
+        await page.reload();
+        await page.fill(
+          "#msg",
+          "Winter sale at https://parcel.example/other?token=privatevalue",
+        );
+        await click("#check");
+        await page.locator("#watchSingle.matched button").waitFor();
+        await snap("repeat");
+        assert.equal(await page.innerText("#category"), "Shopping offer");
+        assert(!/parcel|privatevalue|winter/i.test(watchCalls.join("")));
+        await click("#watchSingle button");
+        await page.getByText("Watch for 7 days", { exact: true }).waitFor();
+        await click("#again");
+        await page.fill("#msg", "upi://pay?pa=sample@ybl&am=5&cu=INR");
+        await check("Review carefully");
+        await click("#watchSingle button");
+        await page.getByText("Forget", { exact: true }).waitFor();
+        await click("#manageWatch");
+        page.once("dialog", (d) => d.accept());
+        await page.getByText("Clear private watch", { exact: true }).click();
+        await page.getByText("All saved destinations cleared.").waitFor();
+        assert(!/sample@ybl|parcel|privatevalue/i.test(watchCalls.join("")));
+        assert.equal(
+          await page.evaluate(() =>
+            localStorage.getItem("festishield.watch.v1"),
+          ),
+          null,
+        );
+        await click("#close");
+      }
       assert.deepEqual(errors, []);
       await ctx.close();
       console.log(width, "passed");
