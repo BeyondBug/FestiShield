@@ -120,6 +120,8 @@ $("mask").onclick = () => {
 };
 $("clear").onclick = () => {
   msg.value = "";
+  $("bangla").hidden = true;
+  $("bangla").textContent = "";
   window.privateWatch?.reset();
   window.speechSynthesis?.cancel();
   for (const name of ["details", "links", "hits", "evidence", "feedback", "content"])
@@ -280,6 +282,13 @@ function render(r) {
       : low
         ? "We found no strong warning signs. "
         : "Verify this before acting. ") + r.step;
+  const bangla = $("bangla");
+  bangla.hidden = !/[অ-হ]/u.test(msg.value);
+  bangla.textContent = bangla.hidden ? "" : high
+    ? "উচ্চ ঝুঁকি। লিংকে চাপ দেবেন না। ওটিপি বা পিন কাউকে দেবেন না। পরিচিত নম্বরে যোগাযোগ করুন।"
+    : low
+      ? "ঝুঁকির স্পষ্ট লক্ষণ মেলেনি। তবুও টাকা পাঠানোর আগে পরিচয় যাচাই করুন।"
+      : "সতর্ক থাকুন। মেসেজের লিংক না খুলে সরাসরি অফিসিয়াল অ্যাপে যাচাই করুন।";
   const info = [];
   if (r.payment) {
     const { pa, pn, am, cu } = r.payment;

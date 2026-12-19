@@ -129,6 +129,7 @@
               <div id="category" class="eyebrow"></div>
               <h2 id="level"></h2>
               <p id="step"></p>
+              <p id="bangla" lang="bn" hidden></p>
               <div id="details"></div>
               <button class="link" id="fromReport">
                 <i data-i="link"></i>Compare with another item
@@ -259,7 +260,7 @@
     <template id="how"
       ><p>
         We look for payment requests, urgency, unusual links and requests for
-        codes. A small machine learning model checks for wording common in spam.
+        codes. Two local models check for spam and multilingual phishing patterns.
       </p>
       <h3>What the results mean</h3>
       <p>
@@ -277,9 +278,12 @@
           look different.
         </p>
         <p>
-          A spam vote adds two points to the rules. Six points triggers high
-          risk. English works best. Some Hindi phrases are covered by rules. We
-          do not verify senders or visit links.
+          A second model learned from 4,703 Bengali, Banglish, mixed and
+          English messages. It needs other warning signs to reach high risk.
+          In 247 held-out phishing messages, 102 received High risk, 136
+          Review carefully and 9 Few indicators. One of 157 promotions also
+          received High risk. Hindi support is limited to selected rules.
+          We do not verify senders or visit links.
         </p>
       </details>
       <h3>How related checks work</h3>
