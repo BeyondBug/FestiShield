@@ -1,0 +1,127 @@
+1
+00:00:00,000 --> 00:00:04,480
+Your winter refund is ready. Then the seller sends a QR code.
+
+2
+00:00:04,480 --> 00:00:10,016
+Both say ₹499. If you approve it, who pays whom?
+
+3
+00:00:10,016 --> 00:00:15,842
+We’re BeyondBug. We built FestiShield for families shopping during winter sales.
+
+4
+00:00:15,842 --> 00:00:20,507
+Choose Check related messages to see the offer and the payment together.
+
+5
+00:00:20,507 --> 00:00:26,136
+Here’s the text. The shop says it owes me ₹499.
+
+6
+00:00:26,136 --> 00:00:31,614
+I loaded the QR image. The scanner read it locally without opening a payment app.
+
+7
+00:00:31,614 --> 00:00:36,257
+I check the extracted details, then compare the two items.
+
+8
+00:00:36,257 --> 00:00:42,571
+First, the message on its own. Few indicators. There’s no link or demand for a code.
+
+9
+00:00:42,571 --> 00:00:46,609
+The second item says Review carefully. It’s a payment request.
+
+10
+00:00:46,609 --> 00:00:52,215
+It names a payee and an amount. Those details alone can’t tell us who sent it.
+
+11
+00:00:52,215 --> 00:00:56,752
+Together, the verdict changes to High risk. Follow the two arrows.
+
+12
+00:00:56,752 --> 00:01:02,822
+The blue arrow shows the promise. The seller sends ₹499 to me.
+
+13
+00:01:02,822 --> 00:01:09,287
+The red arrow shows what approval would do. I would send ₹499 to the payee.
+
+14
+00:01:09,287 --> 00:01:14,510
+The amount matches, but the direction is reversed. I won’t approve this payment.
+
+15
+00:01:14,510 --> 00:01:18,908
+I’ll open the shopping app myself and check the refund against my order.
+
+16
+00:01:18,908 --> 00:01:23,516
+What ran that comparison? Let’s check the local AWS tools.
+
+17
+00:01:23,516 --> 00:01:28,018
+This is a live health check. Everything in this demo runs on this computer.
+
+18
+00:01:28,018 --> 00:01:34,983
+The AWS CLI invokes the packaged detector inside the Lambda Runtime Interface Emulator.
+
+19
+00:01:34,983 --> 00:01:39,973
+DynamoDB Local reports an active table. Here’s what we use it for.
+
+20
+00:01:39,973 --> 00:01:43,292
+I want to know if this payment address turns up again.
+
+21
+00:01:43,292 --> 00:01:45,856
+I choose Watch for 7 days.
+
+22
+00:01:45,856 --> 00:01:51,694
+The browser saves a keyed fingerprint in the local table. The original message stays out.
+
+23
+00:01:51,694 --> 00:01:57,218
+After a reload, I try a new message. This time the refund will be credited later.
+
+24
+00:01:57,218 --> 00:02:02,650
+The promise is still about money coming in. The same QR still asks me to pay.
+
+25
+00:02:02,650 --> 00:02:08,847
+FestiShield recognizes the saved address. A repeat is a clue, not proof of fraud.
+
+26
+00:02:08,847 --> 00:02:12,201
+I can remove that fingerprint by selecting Forget.
+
+27
+00:02:12,201 --> 00:02:16,831
+The watch button is back. Let’s verify that the entry is gone.
+
+28
+00:02:16,831 --> 00:02:21,381
+Private watch now shows no saved destinations for this browser.
+
+29
+00:02:21,381 --> 00:02:25,291
+I want to warn my family without forwarding the QR code.
+
+30
+00:02:25,291 --> 00:02:28,970
+The family card gives the same advice in English and Hindi.
+
+31
+00:02:28,970 --> 00:02:34,042
+It leaves out the original message, the amount and the payment address.
+
+32
+00:02:34,042 --> 00:02:40,562
+Before approving a refund request, ask one question. Which way would my money go?

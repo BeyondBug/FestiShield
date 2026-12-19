@@ -1,250 +1,192 @@
-"""Build a narrated demo from browser.cjs captures and real AWS CLI output."""
-
-from PIL import Image, ImageDraw, ImageFont
+"""Render the Playwright walkthrough with speech-synced open captions and SRT."""
 from pathlib import Path
-import os, sys, json, subprocess as sp, tempfile, textwrap, wave, shutil
+from PIL import Image, ImageDraw, ImageFont, ImageOps
+from functools import lru_cache
+import json, subprocess, sys, tempfile, wave
 
 shots = Path(sys.argv[1])
-voice = Path(sys.argv[2]).absolute()
+voice = Path(sys.argv[2]).resolve()
+boxes = json.loads((shots / "boxes.json").read_text())
+# A shot, a camera target in CSS pixels, caption, and optional recorded press.
 scenes = [
-    (
-        "home",
-        "A winter refund",
-        "A winter refund text arrives. Then comes a payment code. Can your family tell which way the money will go? Beyond Bug built Festi Shield to check the whole conversation.",
-    ),
-    (
-        "compare",
-        "Read them together",
-        "Add the original message and the payment code. Compare up to five related items in one check. We also look for a changed price, a different recipient, or a reused website.",
-    ),
-    (
-        "linked",
-        "Follow the money",
-        "The first message promises 499 rupees. The code asks you to send 499 rupees. Neither item looked high risk alone. Together, the opposite payment direction triggers a warning.",
-    ),
-    (
-        "imageInput",
-        "Start with a screenshot",
-        "Paste a message or upload a screenshot. The text is read on your device. You can correct mistakes and mask common private details before checking.",
-    ),
-    (
-        "imageResult",
-        "See the clues",
-        "Here a parcel fee, time pressure, and link combine into a high risk warning. Check the order in your shopping app. The scanner never visits the link.",
-    ),
-    (
-        "repeat",
-        "A familiar address",
-        "Choose Watch for seven days. A winter sale uses the same website as the parcel fee. A match is a reason to check again, not proof of fraud.",
-    ),
-    (
-        "awsLocal",
-        "Private by choice",
-        "This live check reaches the Lambda emulator and Dynamo D B Local. Only keyed fingerprints and expiry metadata enter the local watch table. No message history is stored.",
-    ),
-    (
-        "qrResult",
-        "Check the payee",
-        "Here the code requests four hundred and ninety nine rupees. The displayed name is unverified. A payment request alone does not prove fraud.",
-    ),
-    (
-        "replacement",
-        "A replacement QR",
-        "Both codes say Winter Market. The second changes the recipient and raises the price from four hundred fifty to four thousand five hundred rupees.",
-    ),
-    (
-        "refundCard",
-        "Warn your family",
-        "Save a card in English and Hindi to share with family. It leaves out the original link, message and payment details.",
-    ),
-    (
-        "help",
-        "Act quickly",
-        "If someone has already paid, our India checklist points them to their bank and the national fraud helpline. Other checklists cover shared codes and installed apps.",
-    ),
-    (
-        "practice",
-        "Practice together",
-        "Try six short decisions with your family. You get an explanation after every choice. No sign in, no score history, and no messages sent.",
-    ),
-    (
-        "bengali",
-        "Warnings in Bengali",
-        "We added a multilingual model. On 247 held out phishing texts, 102 got high risk, 136 needed review, and nine were missed. One promotion also got high risk.",
-    ),
-    (
-        "aws",
-        "Build with AWS",
-        "The A W S command line tool packages our Cloud Formation handler and invokes it inside the official Lambda runtime image. Both containers use a private network. The demo needs no cloud credits.",
-    ),
-    (
-        "mobile",
-        "Check before paying",
-        "This is Festi Shield on a mobile screen. A few seconds of checking can help a whole family pause before paying.",
-    ),
+    ("intro", None, "Your winter refund is ready. Then the seller sends a QR code."),
+    ("intro", None, "Both say ₹499. If you approve it, who pays whom?"),
+    ("home", (15, 15, 1230, 304), "We’re BeyondBug. We built FestiShield for families shopping during winter sales."),
+    ("home", "#compare", "Choose Check related messages to see the offer and the payment together."),
+    ("editor", (95, 543, 656, 142), "Here’s the text. The shop says it owes me ₹499."),
+    ("editor", ".source:nth-child(2)", "I loaded the QR image. The scanner read it locally without opening a payment app."),
+    ("editor", (63, 818, 720, 241), "I check the extracted details, then compare the two items.", "submit"),
+    ("message", "#singleItems details:first-child", "First, the message on its own. Few indicators. There’s no link or demand for a code."),
+    ("request", "#singleItems details:last-child", "The second item says Review carefully. It’s a payment request."),
+    ("request", (94, 1191, 730, 215), "It names a payee and an amount. Those details alone can’t tell us who sent it."),
+    ("decision", (55, 407, 1150, 532), "Together, the verdict changes to High risk. Follow the two arrows."),
+    ("decision", (100, 596, 500, 146), "The blue arrow shows the promise. The seller sends ₹499 to me."),
+    ("decision", (662, 596, 500, 146), "The red arrow shows what approval would do. I would send ₹499 to the payee."),
+    ("decision", ".moneyFlow", "The amount matches, but the direction is reversed. I won’t approve this payment."),
+    ("decision", "#findings", "I’ll open the shopping app myself and check the refund against my order."),
+    ("decision", "#systemView", "What ran that comparison? Let’s check the local AWS tools."),
+    ("health", "#modal", "This is a live health check. Everything in this demo runs on this computer."),
+    ("health", ".healthStep:nth-child(3)", "The AWS CLI invokes the packaged detector inside the Lambda Runtime Interface Emulator."),
+    ("health", ".healthStep:last-child", "DynamoDB Local reports an active table. Here’s what we use it for."),
+    ("decision", (89,939,732,127), "I want to know if this payment address turns up again."),
+    ("decision", "#watchCase button", "I choose Watch for 7 days.", "save"),
+    ("saved", (89,939,732,127), "The browser saves a keyed fingerprint in the local table. The original message stays out."),
+    ("second", "#sources", "After a reload, I try a new message. This time the refund will be credited later."),
+    ("repeat", "#caseVerdict", "The promise is still about money coming in. The same QR still asks me to pay."),
+    ("repeat", (89,939,732,127), "FestiShield recognizes the saved address. A repeat is a clue, not proof of fraud."),
+    ("repeat", "#watchCase button", "I can remove that fingerprint by selecting Forget.", "forget"),
+    ("forgot", "#watchCase", "The watch button is back. Let’s verify that the entry is gone."),
+    ("empty", "#modal", "Private watch now shows no saved destinations for this browser."),
+    ("forgot", "#caseFamily", "I want to warn my family without forwarding the QR code.", "share"),
+    ("family", "#modal", "The family card gives the same advice in English and Hindi."),
+    ("card", None, "It leaves out the original message, the amount and the payment address."),
+    ("card", None, "Before approving a refund request, ask one question. Which way would my money go?"),
 ]
+chapters = [(0, "The winter refund"), (2, "Check the two items"), (7, "Read each verdict"),
+            (10, "Follow the money"), (15, "AWS on this device"), (19, "Private watch"),
+            (28, "Share the advice")]
+navy, ink, white = "#0b2243", "#112e54", "#ffffff"
 
 
-def run(args):
-    return sp.check_output(args, text=True).strip()
-
-
+@lru_cache(None)
 def font(size, bold=False):
-    return ImageFont.truetype(
-        "/usr/share/fonts/noto/NotoSans-" + ("Bold" if bold else "Regular") + ".ttf",
-        size,
-    )
+    face = "Bold" if bold else "Regular"
+    return ImageFont.truetype(f"/usr/share/fonts/noto/NotoSans-{face}.ttf", size)
 
 
-def render(folder):
-    build = run(["python3", "build.py"])
-    code = json.loads(Path("packaged.json").read_text())["Resources"]["Detector"][
-        "Properties"
-    ]["Code"]["ZipFile"]
-    script = folder / "index.py"
-    script.write_text(code)
-    output = run(
-        [
-            sys.executable,
-            "-c",
-            """import runpy,sys
-r=runpy.run_path(sys.argv[1])['handler']({'message':'Send OTP to claim a voucher'},None)
-print(r['level'], '/', r['context'])
-print(r['step'])""",
-            str(script),
-        ]
-    )
-    lines = [
-        "AWS CLI   /   local build",
-        run(["aws", "--version"]).split(" Linux")[0],
-        "",
-        "1   Browser → local bridge → AWS CLI",
-        "aws lambda invoke --function-name function",
-        "--endpoint-url http://<private Docker address>:8080",
-        "",
-        "2   Package the Lambda source and model",
-        "aws cloudformation package",
-        build.splitlines()[0],
-        "",
-        "3   Test the packaged handler locally",
-        "“Send OTP to claim a voucher”",
-        *output.splitlines(),
-        "",
-        "No live cloud deployment",
-    ]
-    txt = folder / "script.txt"
-    txt.write_text("\n".join(s[2] for s in scenes))
-    sp.run(
-        [
-            "piper",
-            "-m",
-            str(voice),
-            "-i",
-            str(txt),
-            "-d",
-            str(folder),
-            "--length-scale",
-            "1.04",
-        ],
-        check=True,
-    )
-    audio = sorted(folder.glob("*.wav"))
-    assert len(audio) == len(scenes), len(audio)
-    listing = []
-    full = wave.open(str(folder / "full.wav"), "wb")
-    for index, (shot, title, caption) in enumerate(scenes):
-        with wave.open(str(audio[index])) as a:
-            if index == 0:
-                full.setparams(a.getparams())
-            rate = a.getframerate()
-            n = a.getnframes()
-            full.writeframes(a.readframes(n) + bytes(2 * rate))
-        im = Image.new("RGB", (1920, 1080), "#10284b")
-        d = ImageDraw.Draw(im)
+def label(d, x, y, s, size, fill=white, bold=False, anchor="lm"):
+    d.text((x, y), s, font=font(size, bold), fill=fill, anchor=anchor)
 
-        def label(x, y, s, sz, color="#fff9ef", bold=False):
-            d.text((x, y), s, font=font(sz, bold), fill=color)
 
-        label(49, 53, "FestiShield", 52, bold=True)
-        label(52, 139, "BEYONDBUG    /    WINTER HACKS", 21, "#abd8ff", True)
-        y = 245
-        for part in textwrap.wrap(title, 19):
-            label(49, y, part, 39, "#ffbb83", True)
-            y += 57
-        y += 24
-        for part in textwrap.wrap(caption, 26):
-            label(52, y, part, 29)
-            y += 43
-        assert y <= 984, (shot, y)
-        label(53, 983, f"{index + 1:02}   /   {len(scenes)}", 23, "#abd8ff", True)
-        d.rounded_rectangle((530, 56, 1870, 1024), radius=26, fill="#f4f7fb")
-        if shot == "aws":
-            for j, line in enumerate(lines):
-                d.text(
-                    (590, 108 + j * 52),
-                    line,
-                    font=font(30, j in [0, 3, 7, 11]),
-                    fill="#10284b",
-                )
+@lru_cache(3)
+def image(name):
+    return Image.open(shots / name).convert("RGB")
+
+
+def target(name, area):
+    x, y, w, h = boxes[name][area] if isinstance(area, str) else area
+    if name in ("health", "empty", "family") and area == "#modal":
+        return (x-5, y-5, w+10, h+10)
+    if area in ("#watchCase button", "#caseFamily", "#systemView"):
+        x = max(0, min(1260-334, x-80))
+        w = 520 if area == "#systemView" else 334
+    pad = 15
+    return (x-pad, y-pad, w+2*pad, h+2*pad)
+
+
+def fit(img, src, box):
+    x, y, width, height = box
+    pic = ImageOps.contain(src, (width, height), Image.Resampling.LANCZOS)
+    img.paste(pic, (x+(width-pic.width)//2, y+(height-pic.height)//2))
+
+
+def frame(i, area, src=None):
+    name, _, words, *_ = scenes[i]
+    section = max(k for k, (idx, _) in enumerate(chapters) if i >= idx)
+    chapter = chapters[section][1]
+    im = Image.new("RGB", (1920, 1080), navy)
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 100, 1920, 904), "#e6f0fb")
+    label(d, 66, 48, "FestiShield", 48, bold=True)
+    label(d, 355, 51, "/   BeyondBug", 32, "#a5caef")
+    label(d, 1848, 48, f"{section+1:02}   /   {chapter}", 38, white, True, "rm")
+    if name == "intro":
+        alpine = Image.open("assets/alpine.webp").convert("RGB")
+        im.paste(ImageOps.fit(alpine, (1920,804)), (0,100))
+        d.rounded_rectangle((109,232,1194,764), 44, white)
+        label(d, 170, 340, "WINTER DESK    /    SAMPLE MESSAGE", 33, "#245a99", True)
+        label(d, 170, 487, "Your winter refund", 76, ink, True)
+        label(d, 170, 597, "of ₹499 is ready.", 76, ink, True)
+        d.rounded_rectangle((1244, 232, 1811, 764), 44, white)
+        fit(im, image("sample.png"), (1320, 246, 416, 416))
+        label(d, 1528, 695, "₹499  ·  Demo QR", 42, ink, True, "mm")
+    elif name == "card" or (area == "#modal" and name != "empty"):
+        left = ("AWS local tools", "Lambda + DynamoDB") if name == "health" else ("Family card", "English + Hindi")
+        label(d, 120, 376, left[0], 75, ink, True)
+        label(d, 120, 480, left[1], 49, "#285d9a")
+        label(d, 120, 592, "Winter Hacks   /   BeyondBug", 35, ink)
+        if name == "card":
+            picture = image("card.png")
         else:
-            sequence = shots / shot
-            if shot in ("compare", "linked") and (sequence / "count").exists():
-                count = int((sequence / "count").read_text())
-                frames = [sequence / f"{i:03}.jpg" for i in range(count)]
-            else:
-                frames = [shots / (shot + ".png")]
-        duration = 1 + n / rate
-        if shot == "aws":
-            frames = [None]
-        interval = duration * 0.48 / len(frames)
-        for i, source in enumerate(frames):
-            frame = im.copy()
-            if source:
-                pic = Image.open(source).convert("RGB")
-                if shot in ("awsLocal", "help", "how", "refundCard", "practice"):
-                    pic = pic.crop((385, 55, 1055, 945))
-                if shot == "repeat":
-                    pic = pic.crop((144, 210, 1296, 945))
-                pic.thumbnail((1340, 954), Image.Resampling.LANCZOS)
-                frame.paste(pic, (1200 - pic.width // 2, 540 - pic.height // 2))
-            path = folder / f"{index}-{i}.png"
-            frame.save(path, compress_level=1)
-            hold = interval if i < len(frames) - 1 else duration - i * interval
-            listing.append(f"file '{path}'\nduration {hold:.6f}\n")
-    full.close()
-    (folder / "list").write_text("".join(listing) + f"file '{path}'\n")
-    sp.run(
-        [
-            "ffmpeg",
-            "-loglevel",
-            "error",
-            "-y",
-            "-f",
-            "concat",
-            "-safe",
-            "0",
-            "-i",
-            str(folder / "list"),
-            "-i",
-            str(folder / "full.wav"),
-            "-vf",
-            "fps=12",
-            "-pix_fmt",
-            "yuv420p",
-            "-c:v",
-            "libx264",
-            "-preset",
-            "veryfast",
-            "-c:a",
-            "aac",
-            "-shortest",
-            "-movflags",
-            "+faststart",
-            "FestiShield.mp4",
-        ],
-        check=True,
-    )
+            x, y, w, h = target(name, area)
+            picture = image(name+".png").crop((2*x, 2*y, 2*(x+w), 2*(y+h)))
+        fit(im, picture, (890,110,975,784))
+    else:
+        x, y, w, h = area
+        picture = image(src or name + ".png")
+        w, h = min(w, picture.width/2), min(h, picture.height/2)
+        x = max(0, min(x, picture.width/2-w))
+        y = max(0, min(y, picture.height/2-h))
+        crop = picture.crop((2*x, 2*y, 2*(x+w), 2*(y+h)))
+        fit(im, crop, (46,116,1828,772))
+    lines = [words]
+    if font(48, True).getlength(words) > 1780:
+        options = [(words[:j], words[j+1:]) for j, c in enumerate(words) if c == " "]
+        lines = min(options, key=lambda pair: max(font(48, True).getlength(v) for v in pair))
+    for j, part in enumerate(lines):
+        assert font(48, True).getlength(part) < 1840
+        label(d, 960, 985+(j-(len(lines)-1)/2)*64, part, 48, white, True, "mm")
+    d.rectangle((0,1071,round(1920*(i+1)/len(scenes)),1079), "#74ccff")
+    return im
 
 
-with tempfile.TemporaryDirectory() as tmp:
-    render(Path(tmp))
+def stamp(seconds):
+    sec, ms = divmod(round(seconds*1000), 1000)
+    return f"00:{sec//60:02}:{sec%60:02},{ms:03}"
+
+
+def build(tmp):
+    script = tmp / "script.txt"
+    def spoken(text):
+        return text.replace("₹499", "four hundred and ninety nine rupees").replace("QR", "Q R").replace("AWS", "A W S").replace("CLI", "C L I").replace("DynamoDB", "Dynamo D B").replace("FestiShield", "Festi Shield")
+    script.write_text("\n".join(spoken(row[2]) for row in scenes), encoding="utf-8")
+    subprocess.run(["piper","-m",str(voice),"-i",str(script),"-d",str(tmp),
+                    "--length-scale","1.03"],check=True)
+    files = sorted(tmp.glob("*.wav"))
+    assert len(files) == len(scenes)
+    manifest, subtitles = [], []
+    elapsed = 0
+    def add(pic, seconds):
+        path = tmp / f"shot-{len(manifest)}.jpg"
+        pic.save(path, quality=95, subsampling=0)
+        manifest.append(f"file '{path}'\nduration {seconds:.6f}\n")
+        return path
+    with wave.open(str(tmp/"voice.wav"),"wb") as out:
+        for i, (row, audio) in enumerate(zip(scenes, files)):
+            name, area, caption, *clip = row
+            with wave.open(str(audio),"rb") as chunk:
+                if not i:
+                    out.setparams(chunk.getparams())
+                rate = chunk.getframerate()
+                samples = chunk.getnframes()
+                pause = int(rate*(1.25 if i == len(scenes)-1 else 0.30))
+                out.writeframes(chunk.readframes(samples)+bytes(2*pause))
+            duration = (samples+pause)/rate
+            subtitles.append(f"{i+1}\n{stamp(elapsed)} --> {stamp(elapsed+duration)}\n{caption}\n")
+            elapsed += duration
+            region = area if area is None or (area == "#modal" and name != "empty") else target(name, area)
+            hold = duration
+            if i and name == scenes[i-1][0] and area != scenes[i-1][1] and "#modal" not in (scenes[i-1][1], area):
+                start = target(name, scenes[i-1][1])
+                for step in range(14):
+                    t = (step/14)**2 * (3-2*step/14)
+                    add(frame(i, tuple(a+(b-a)*t for a,b in zip(start, region))), 0.04)
+                hold -= 0.56
+            if clip:
+                hold -= 0.80
+            assert hold > 0
+            last = add(frame(i, region), hold)
+            if clip:
+                for j in range(9):
+                    last = add(frame(i, region, clip[0]+str(j)+".jpg"), 0.08 if j<8 else 0.16)
+    print(f"{elapsed:.2f} seconds", flush=True)
+    assert elapsed < 178, "Shorten narration before export"
+    (tmp/"list").write_text("".join(manifest)+f"file '{last}'\n")
+    Path("FestiShield.srt").write_text("\n".join(subtitles),encoding="utf-8")
+    subprocess.run(["ffmpeg","-v","error","-y","-f","concat","-safe","0","-i",str(tmp/"list"),
+        "-i",str(tmp/"voice.wav"),"-vf","fps=25,format=yuv420p","-c:v","libx264","-preset","veryfast",
+        "-crf","17","-c:a","aac","-b:a","128k","-movflags","+faststart","-shortest","FestiShield.mp4"],check=True)
+
+
+with tempfile.TemporaryDirectory() as temp:
+    build(Path(temp))
