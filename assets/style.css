@@ -107,3 +107,15 @@ h1{font-size:clamp(35px,9.8vw,46px)}
 dialog{padding:18px}dialog h2{font-size:26px}#report .switch{font-size:14px}
 }
 @media(max-width:364px){.tabs i{display:none}.brand{font-size:18px}nav{gap:0}nav button:not(.outline) i{width:17px;height:17px}.switch{padding:0 12px}#count{font-size:11px}.intro p{width:73%}}
+@media(max-width:600px){
+ .intro .wrap{margin:0 auto}
+ .intro img{height:152px;top:auto;bottom:-2px;mask-image:linear-gradient(transparent,#000 39%)}
+ .intro p{width:66%;max-width:260px}
+ .intro:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(115deg,#d6ebff 23%,#d6ebffdd 47%,transparent 68%)}
+}
+@media(min-width:821px) and (max-height:820px){
+ .bar{height:66px}.intro{height:218px}.desk{padding:24px 0}textarea{height:150px}.intro img{object-position:50% 51%}
+}
+#evidence{max-height:185px;overflow:auto;line-height:1.8;white-space:pre-wrap}
+#links section{background:#f5f8ff;border-left:3px solid #144ac9}
+#links b{font-family:monospace;direction:ltr;unicode-bidi:isolate}

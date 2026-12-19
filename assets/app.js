@@ -67,6 +67,7 @@ function change() {
     msg.value.length.toLocaleString("en-US") + " / 4,000";
   $("clear").hidden = !msg.value;
   $("paste").hidden = !!msg.value;
+  $("mask").hidden = !msg.value || /^upi:\/\//i.test(msg.value.trim());
 }
 function tab(next) {
   mode = next;
@@ -93,6 +94,16 @@ document
   .forEach((b) => (b.onclick = () => tab(b.dataset.mode)));
 $("runtime").textContent = cloud ? "AWS Mumbai" : "On this device";
 msg.oninput = change;
+$("mask").onclick=()=>{
+ const original=msg.value;
+ const redacted=original
+   .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi,"[email]")
+   .replace(/\b(otp|pin|cvv|code|passcode)(\s*(?:is|:|-)?\s*)\d{3,8}\b/gi,"$1$2[code]")
+   .replace(/\b\d{4,8}(?=\s+(?:is )?(?:your )?(?:otp|pin|passcode|code)\b)/gi,"[code]")
+   .replace(/(?:\+?\d[ -]?){9,18}\d\b/g,"[number]");
+ if (redacted===original) return notice("No obvious emails, long numbers or labelled codes found. Check manually for other private information.");
+ msg.value=redacted;change();notice("Masked likely private details on this device. Review the remaining text before checking.");
+};
 $("clear").onclick = () => {
   msg.value = "";
   change();
@@ -117,7 +128,12 @@ function back(clear = false) {
   $("report").hidden = true;
   $("composer").hidden = false;
   $("samples").hidden = false;
-  if (clear) $("clear").click();
+  if (clear) {
+    $("clear").click();
+    for (const name of ["details","links","hits","evidence","feedback"]) $(name).replaceChildren();
+    $("content").replaceChildren();
+    warning=reading="";
+  }
   tab("text");
   msg.focus();
   $("composer").scrollIntoView({ block: "nearest" });
@@ -256,11 +272,27 @@ function render(r) {
         (am ? am + " " + (cu || "currency unspecified") : "Not specified"),
     );
   }
-  if (r.hosts.length)
-    info.push(
-      "Link destinations (unverified)",
-      ...r.hosts.map((h) => h.replaceAll(".", "[.]")),
-    );
+  $("links").replaceChildren()
+  for (const link of r.destinations || []) {
+    const box = node("section","");
+    box.append(node("b",link.host.replaceAll(".","[.]")),node("p","Unverified host · "+link.scheme.toUpperCase()+" · Not opened"))
+    for(const note of link.notes)box.append(node("p",note))
+    $("links").append(box)
+  }
+  const evidence=$("evidence");
+  evidence.replaceChildren();
+  const text=msg.value;
+  const ranges=[];
+  for(const hit of r.hits){
+    const i=text.toLowerCase().indexOf(hit.quote.toLowerCase());
+    if(i>=0&&hit.points>0)ranges.push([i,i+hit.quote.length])
+  }
+  let cursor=0;
+  for(const [i,end] of ranges.sort((a,b)=>a[0]-b[0]||b[1]-a[1])){
+    if(i<cursor)continue;
+    evidence.append(text.slice(cursor,i),node("mark",text.slice(i,end)));cursor=end
+  }
+  evidence.append(text.slice(cursor));
   $("details").textContent = info.join("\n");
   $("hits").replaceChildren();
   $("reason").textContent = r.hits.length
@@ -268,7 +300,7 @@ function render(r) {
     : "Before you act";
   for (const h of r.hits) {
     const a = node("article", "");
-    a.append(node("b", h.title), node("mark", h.quote), node("p", h.why));
+    a.append(node("b", h.title), node("p", h.why));
     $("hits").append(a);
   }
   if (!r.hits.length)
