@@ -94,15 +94,28 @@ document
   .forEach((b) => (b.onclick = () => tab(b.dataset.mode)));
 $("runtime").textContent = cloud ? "AWS Mumbai" : "On this device";
 msg.oninput = change;
-$("mask").onclick=()=>{
- const original=msg.value;
- const redacted=original
-   .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi,"[email]")
-   .replace(/\b(otp|pin|cvv|code|passcode)(\s*(?:is|:|-)?\s*)\d{3,8}\b/gi,"$1$2[code]")
-   .replace(/\b\d{4,8}(?=\s+(?:is )?(?:your )?(?:otp|pin|passcode|code)\b)/gi,"[code]")
-   .replace(/(?:\+?\d[ -]?){9,18}\d\b/g,"[number]");
- if (redacted===original) return notice("No obvious emails, long numbers or labelled codes found. Check manually for other private information.");
- msg.value=redacted;change();notice("Masked likely private details on this device. Review the remaining text before checking.");
+$("mask").onclick = () => {
+  const original = msg.value;
+  const redacted = original
+    .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, "[email]")
+    .replace(
+      /\b(otp|pin|cvv|code|passcode)(\s*(?:is|:|-)?\s*)\d{3,8}\b/gi,
+      "$1$2[code]",
+    )
+    .replace(
+      /\b\d{4,8}(?=\s+(?:is )?(?:your )?(?:otp|pin|passcode|code)\b)/gi,
+      "[code]",
+    )
+    .replace(/(?:\+?\d[ -]?){9,18}\d\b/g, "[number]");
+  if (redacted === original)
+    return notice(
+      "No obvious emails, long numbers or labelled codes found. Check manually for other private information.",
+    );
+  msg.value = redacted;
+  change();
+  notice(
+    "Masked likely private details on this device. Review the remaining text before checking.",
+  );
 };
 $("clear").onclick = () => {
   msg.value = "";
@@ -130,9 +143,10 @@ function back(clear = false) {
   $("samples").hidden = false;
   if (clear) {
     $("clear").click();
-    for (const name of ["details","links","hits","evidence","feedback"]) $(name).replaceChildren();
+    for (const name of ["details", "links", "hits", "evidence", "feedback"])
+      $(name).replaceChildren();
     $("content").replaceChildren();
-    warning=reading="";
+    warning = reading = "";
   }
   tab("text");
   msg.focus();
@@ -148,11 +162,11 @@ function loadExample(key) {
 }
 Object.keys(examples).forEach((key, i) => {
   const b = node("button", "");
-  const detail=node("span",labels[i]);
-  detail.append(node("small",examples[key]));
+  const detail = node("span", labels[i]);
+  detail.append(node("small", examples[key]));
   withIcon(b, icons[i], detail);
-  const next=node("i","");
-  next.dataset.i="chevron-down";
+  const next = node("i", "");
+  next.dataset.i = "chevron-down";
   b.append(next);
   b.onclick = () => loadExample(key);
   $("examples").append(b);
@@ -272,25 +286,32 @@ function render(r) {
         (am ? am + " " + (cu || "currency unspecified") : "Not specified"),
     );
   }
-  $("links").replaceChildren()
+  $("links").replaceChildren();
   for (const link of r.destinations || []) {
-    const box = node("section","");
-    box.append(node("b",link.host.replaceAll(".","[.]")),node("p","Unverified host · "+link.scheme.toUpperCase()+" · Not opened"))
-    for(const note of link.notes)box.append(node("p",note))
-    $("links").append(box)
+    const box = node("section", "");
+    box.append(
+      node("b", link.host.replaceAll(".", "[.]")),
+      node(
+        "p",
+        "Unverified host · " + link.scheme.toUpperCase() + " · Not opened",
+      ),
+    );
+    for (const note of link.notes) box.append(node("p", note));
+    $("links").append(box);
   }
-  const evidence=$("evidence");
+  const evidence = $("evidence");
   evidence.replaceChildren();
-  const text=msg.value;
-  const ranges=[];
-  for(const hit of r.hits){
-    const i=text.toLowerCase().indexOf(hit.quote.toLowerCase());
-    if(i>=0&&hit.points>0)ranges.push([i,i+hit.quote.length])
+  const text = msg.value;
+  const ranges = [];
+  for (const hit of r.hits) {
+    const i = text.toLowerCase().indexOf(hit.quote.toLowerCase());
+    if (i >= 0 && hit.points > 0) ranges.push([i, i + hit.quote.length]);
   }
-  let cursor=0;
-  for(const [i,end] of ranges.sort((a,b)=>a[0]-b[0]||b[1]-a[1])){
-    if(i<cursor)continue;
-    evidence.append(text.slice(cursor,i),node("mark",text.slice(i,end)));cursor=end
+  let cursor = 0;
+  for (const [i, end] of ranges.sort((a, b) => a[0] - b[0] || b[1] - a[1])) {
+    if (i < cursor) continue;
+    evidence.append(text.slice(cursor, i), node("mark", text.slice(i, end)));
+    cursor = end;
   }
   evidence.append(text.slice(cursor));
   $("details").textContent = info.join("\n");
@@ -452,5 +473,119 @@ $("family").onclick = async () => {
     ),
     a,
   );
+  $("modal").showModal();
+};
+
+const drills = [
+  {
+    text: "Your holiday package needs a ₹12 customs fee. Pay here in the next 15 minutes.",
+    options: ["Open the courier app myself", "Pay the small fee"],
+    correct: 0,
+    why: "A low fee can be bait for card details. Find your tracking number in the original order.",
+  },
+  {
+    text: "Congratulations! Receive ₹800 cashback. Scan the QR and approve the payment in your UPI app.",
+    options: ["Approve to collect cashback", "Check my balance independently"],
+    correct: 1,
+    why: "Approving a payment with a UPI PIN sends money. A credit does not require your PIN.",
+  },
+  {
+    text: "Our winter shelter needs blankets. Donate now to this personal payment address.",
+    options: ["Look up the shelter and call it", "Send money to the address"],
+    correct: 0,
+    why: "The cause can be real even when a payment address is wrong. Confirm where the money goes.",
+  },
+  {
+    text: "This is your manager. I’m in a meeting. Buy five gift cards for the New Year party and text me the codes.",
+    options: [
+      "Send photos instead of text",
+      "Call my manager on a known number",
+    ],
+    correct: 1,
+    why: "A photo gives away the redemption code too. Confirm unusual requests through a known channel.",
+  },
+  {
+    text: "Winter clearance! Install our special shopping app from this attached file for a secret deal.",
+    options: [
+      "Install it and check reviews later",
+      "Find the retailer independently",
+    ],
+    correct: 1,
+    why: "Unexpected app files can put your device at risk. Check the offer through a trusted channel first.",
+  },
+  {
+    text: "Your package is out for delivery. No payment required.",
+    options: [
+      "Check my own order history if unsure",
+      "Reply with my address to confirm",
+    ],
+    correct: 0,
+    why: "Even a routine-looking notification does not prove who sent it. Avoid volunteering personal details.",
+  },
+];
+$("practice").onclick = () => {
+  const content = $("content");
+  let index = 0,
+    score = 0;
+  function next() {
+    content.replaceChildren();
+    if (index === drills.length) {
+      $("title").textContent = "Practice complete";
+      const retry = node("button", "Try again");
+      retry.className = "primary";
+      retry.onclick = () => {
+        index = score = 0;
+        next();
+      };
+      content.append(
+        node("h3", score + " of " + drills.length + " safer choices"),
+        node(
+          "p",
+          "Use a known contact or official app to check unexpected requests. Never forward the suspicious message to warn someone.",
+        ),
+        retry,
+      );
+      retry.focus();
+      return;
+    }
+    const question = drills[index];
+    $("title").textContent = "What would you do?";
+    const choices = node("div", "");
+    choices.className = "choices";
+    const feedback = node("div", "");
+    feedback.setAttribute("role", "status");
+    content.append(
+      node("p", "Practice · " + (index + 1) + " of " + drills.length),
+      node("blockquote", question.text),
+      choices,
+      feedback,
+    );
+    question.options.forEach((label, i) => {
+      const option = node("button", label);
+      option.className = "outline";
+      option.onclick = () => {
+        for (const b of choices.children) b.disabled = true;
+        choices.children[question.correct].classList.add("correct");
+        const good = i === question.correct;
+        if (good) score++;
+        index++;
+        const forward = node(
+          "button",
+          index === drills.length ? "See result" : "Next message →",
+        );
+        forward.className = "primary";
+        forward.onclick = next;
+        feedback.append(
+          node("h3", good ? "Safer choice" : "Take another look"),
+          node("p", question.why),
+          forward,
+        );
+        forward.focus();
+      };
+      choices.append(option);
+    });
+    choices.firstChild.focus();
+  }
+  next();
   $("modal").showModal();
 };

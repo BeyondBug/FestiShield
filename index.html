@@ -12,9 +12,17 @@
     <header>
       <div class="wrap bar">
         <a class="brand" href="/" aria-label="FestiShield home"
-          ><img width="34" height="38" alt="" src="/assets/emblem.svg">FestiShield</a
+          ><img
+            width="34"
+            height="38"
+            alt=""
+            src="/assets/emblem.svg"
+          />FestiShield</a
         >
         <nav>
+          <button id="practice" title="Practice" aria-label="Practice">
+            <i data-i="check-check"></i>Practice
+          </button>
           <button data-dialog="guide" title="Scam guide">
             <i data-i="book-open"></i>Scam guide</button
           ><button data-dialog="how" title="How it works">
@@ -27,107 +35,122 @@
     </header>
     <main>
       <div class="intro">
-       <img src="/assets/alpine.webp" alt="">
-       <div class="wrap">
-       <h1>Scam checker</h1>
-       <p>Check a festive offer, delivery text or payment request before you click or pay.</p>
-       </div>
+        <img src="/assets/alpine.webp" alt="" />
+        <div class="wrap">
+          <h1>Scam checker</h1>
+          <p>
+            Check a festive offer, delivery text or payment request before you
+            click or pay.
+          </p>
+        </div>
       </div>
       <div class="desk wrap">
-      <section class="card" id="composer" aria-label="Scam checker">
-        <div class="switch">
-          <div class="tabs">
-            <button id="text" data-mode="text" aria-pressed="true">
-              <i data-i="message-square-text"></i>Message
-            </button>
-            <button data-mode="image" aria-pressed="false">
-              <i data-i="image"></i>Screenshot
-            </button>
-            <button data-mode="qr" aria-pressed="false">
-              <i data-i="qr-code"></i>QR code
-            </button>
-          </div>
-          <span class="privacy"
-            ><i data-i="lock-keyhole"></i
-            ><span id="runtime">On this device</span></span
-          >
-        </div>
-        <div id="input">
-          <textarea
-            id="msg"
-            aria-label="Message to check"
-            spellcheck="false"
-            maxlength="4000"
-            placeholder="Type or paste a message, email or link…"
-          ></textarea>
-          <div class="tools">
-            <button id="paste" class="subtle">
-              <i data-i="clipboard-paste"></i>Paste</button
-            ><button id="clear" hidden><i data-i="trash-2"></i>Clear</button
-            ><button id="mask" hidden><i data-i="lock-keyhole"></i>Mask details</button><span id="count">0 / 4,000</span>
-          </div>
-        </div>
-        <div id="upload" hidden>
-          <input
-            type="file"
-            id="file"
-            hidden
-            accept="image/png,image/jpeg,image/webp"
-          /><button id="drop">
-            <i data-i="cloud-upload"></i
-            ><strong id="pick">Choose an image</strong
-            ><span>or drop it here · PNG, JPG or WebP up to 6 MB</span>
-          </button>
-        </div>
-        <div id="notice" role="status"></div>
-        <div class="actions">
-          <span class="muted"
-            ><i data-i="shield-check"></i
-            ><span id="hint"
-              >Remove personal details and codes before checking.</span
-            ></span
-          ><button class="primary" id="check">
-            <i data-i="scan-line"></i><span>Check for scams</span>
-          </button>
-        </div>
-      </section>
-      <section id="report" class="card" hidden aria-live="polite" tabindex="-1">
-        <div class="switch">
-          <button id="back"><i data-i="arrow-left"></i>Back to message</button
-          ><button id="again">New check<i data-i="arrow-right"></i></button>
-        </div>
-        <div class="resultGrid">
-          <div>
-            <div id="category" class="eyebrow"></div>
-            <h2 id="level"></h2>
-            <p id="step"></p>
-            <div id="details"></div><div id="links"></div>
-            <div class="row">
-              <button class="outline" id="family">
-                <i data-i="share-2"></i>Family card</button
-              ><button class="outline" id="copy">
-                <i data-i="copy"></i>Copy advice</button
-              ><button class="outline" id="listen">
-                <i data-i="volume-2"></i>Listen
+        <section class="card" id="composer" aria-label="Scam checker">
+          <div class="switch">
+            <div class="tabs">
+              <button id="text" data-mode="text" aria-pressed="true">
+                <i data-i="message-square-text"></i>Message
+              </button>
+              <button data-mode="image" aria-pressed="false">
+                <i data-i="image"></i>Screenshot
+              </button>
+              <button data-mode="qr" aria-pressed="false">
+                <i data-i="qr-code"></i>QR code
               </button>
             </div>
-            <p class="fine" id="feedback" role="status"></p>
-            <button class="link" data-dialog="help">
-              Already paid or shared a code? <i data-i="arrow-up-right"></i>
+            <span class="privacy"
+              ><i data-i="lock-keyhole"></i
+              ><span id="runtime">On this device</span></span
+            >
+          </div>
+          <div id="input">
+            <textarea
+              id="msg"
+              aria-label="Message to check"
+              spellcheck="false"
+              maxlength="4000"
+              placeholder="Type or paste a message, email or link…"
+            ></textarea>
+            <div class="tools">
+              <button id="paste" class="subtle">
+                <i data-i="clipboard-paste"></i>Paste</button
+              ><button id="clear" hidden><i data-i="trash-2"></i>Clear</button
+              ><button id="mask" hidden>
+                <i data-i="lock-keyhole"></i>Mask details</button
+              ><span id="count">0 / 4,000</span>
+            </div>
+          </div>
+          <div id="upload" hidden>
+            <input
+              type="file"
+              id="file"
+              hidden
+              accept="image/png,image/jpeg,image/webp"
+            /><button id="drop">
+              <i data-i="cloud-upload"></i
+              ><strong id="pick">Choose an image</strong
+              ><span>or drop it here · PNG, JPG or WebP up to 6 MB</span>
             </button>
           </div>
-          <div>
-            <h3 id="reason">What we spotted</h3>
-            <blockquote id="evidence" dir="auto"></blockquote><div id="hits"></div>
-            <p class="fine" id="model"></p>
+          <div id="notice" role="status"></div>
+          <div class="actions">
+            <span class="muted"
+              ><i data-i="shield-check"></i
+              ><span id="hint"
+                >Remove personal details and codes before checking.</span
+              ></span
+            ><button class="primary" id="check">
+              <i data-i="scan-line"></i><span>Check for scams</span>
+            </button>
           </div>
-        </div>
-      </section>
-      <section id="samples">
-      <h2>Sample inbox</h2><p>Choose a message to try it.</p>
-        <div id="examples"></div>
-      </section>
-      </div><div class="foot wrap">
+        </section>
+        <section
+          id="report"
+          class="card"
+          hidden
+          aria-live="polite"
+          tabindex="-1"
+        >
+          <div class="switch">
+            <button id="back"><i data-i="arrow-left"></i>Back to message</button
+            ><button id="again">New check<i data-i="arrow-right"></i></button>
+          </div>
+          <div class="resultGrid">
+            <div>
+              <div id="category" class="eyebrow"></div>
+              <h2 id="level"></h2>
+              <p id="step"></p>
+              <div id="details"></div>
+              <div id="links"></div>
+              <div class="row">
+                <button class="outline" id="family">
+                  <i data-i="share-2"></i>Family card</button
+                ><button class="outline" id="copy">
+                  <i data-i="copy"></i>Copy advice</button
+                ><button class="outline" id="listen">
+                  <i data-i="volume-2"></i>Listen
+                </button>
+              </div>
+              <p class="fine" id="feedback" role="status"></p>
+              <button class="link" data-dialog="help">
+                Already paid or shared a code? <i data-i="arrow-up-right"></i>
+              </button>
+            </div>
+            <div>
+              <h3 id="reason">What we spotted</h3>
+              <blockquote id="evidence" dir="auto"></blockquote>
+              <div id="hits"></div>
+              <p class="fine" id="model"></p>
+            </div>
+          </div>
+        </section>
+        <section id="samples">
+          <h2>Sample inbox</h2>
+          <p>Choose a message to try it.</p>
+          <div id="examples"></div>
+        </section>
+      </div>
+      <div class="foot wrap">
         <span
           ><i data-i="shield-check"></i>FestiShield can miss scams. Always
           verify the sender.</span
