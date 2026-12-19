@@ -27,6 +27,12 @@ echo 'Parcel held. Pay ₹9 immediately at https://parcel.example' | python3 sca
 
 Only use redacted examples. Never paste a real password, PIN or OTP.
 
+## Compare a replacement QR
+
+Choose **Check related messages → A replacement QR → Compare items**. Both examples carry the label Winter Market. Compare the UPI addresses and the change from ₹450 to ₹4,500. The warning assumes the requests are for the same purchase. Different purchases can legitimately differ. A missing amount stays unspecified and an invalid request is excluded from the table. The downloadable summary omits the addresses and amounts.
+
+The scanner has no bank lookup. Check the beneficiary in your payment app before paying. See [NPCI guidance on beneficiary name verification](https://www.npci.org.in/uploads/UPI_OC_No_101_A_FY_2025_26_Strengthening_beneficiary_name_verification_and_display_during_UPI_transactions_eb7bd7ed72.pdf).
+
 ## Recognize the same destination in a different message
 
 1. Check the Parcel delivery example. Select **Watch for 7 days** beside the unverified website.
@@ -108,7 +114,7 @@ To reproduce, install requirements-train.txt in a separate environment and run p
 
 Run `python evaluate.py` to check 44 synthetic situations across 36 single messages and eight comparisons. The [original cases](scenarios.json) were committed at 58666d9 before adjusting the rules. The baseline missed five of 21 expected high warnings and raised ten extra high warnings on the other 23 cases. The revised handler matches all 44 expectations in both the package and the local AWS runtime. The test combines Review carefully and Few indicators into one group. These cases guided tuning and cannot estimate real-world accuracy.
 
-Run python -m unittest -v for 21 checks including an in-memory HTTP test, a real AWS CLI packaging run and execution of the extracted handler. For browser checks, leave the local server running. Use Node 22.12+, Chromium, qrencode, and a system installation of Noto Sans Regular. Set CHROMIUM if the executable is outside /usr/bin/chromium.
+Run python -m unittest -v for 26 checks including an in-memory HTTP test, a real AWS CLI packaging run and execution of the extracted handler. For browser checks, leave the local server running. Use Node 22.12+, Chromium, qrencode, and a system installation of Noto Sans Regular. Set CHROMIUM if the executable is outside /usr/bin/chromium.
 
 ```sh
 npm ci
@@ -116,7 +122,7 @@ docker compose exec -T retention python - < verify_local.py
 REQUIRE_AWS_LOCAL=1 CAPTURE=captures npm test
 ```
 
-Playwright checks 320, 390, 768 and 1440 pixel layouts, download and clipboard behavior, sample results, dialogs, screenshot extraction and a generated UPI QR. Axe checks eight desktop views including the local health panel and repeated destination. The Docker integration test checks actual conditional writes, browser isolation, schema, expiration, removal and cleanup. Automated checks do not replace user testing.
+Playwright checks 320, 390, 768 and 1440 pixel layouts, download and clipboard behavior, sample results, dialogs, screenshot extraction and a generated UPI QR. Axe checks nine desktop views including the local health panel and repeated destination. The Docker integration test checks actual conditional writes, browser isolation, schema, expiration, removal and cleanup. Automated checks do not replace user testing.
 
 For the narrated demo install Piper TTS 1.9.2 and FFmpeg with libx264, place [LJ Speech medium](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium) and its adjacent .onnx.json configuration together, then run `node record.cjs captures` to capture the refund interaction followed by python demo.py captures /path/to/en_US-ljspeech-medium.onnx. The walkthrough combines browser captures, local AWS tooling output and synthesized narration.
 

@@ -28,7 +28,7 @@ Consult the [official overview](https://www.wemakedevs.org/aws/winter), [rules u
 
 ## Judge walkthrough
 
-Use [the event criteria](https://www.wemakedevs.org/aws/winter) and [submission rules](https://www.wemakedevs.org/aws/winter/rules) alongside the [2 minute 41 second demo](docs/FestiShield.mp4).
+Use [the event criteria](https://www.wemakedevs.org/aws/winter) and [submission rules](https://www.wemakedevs.org/aws/winter/rules) alongside the [2 minute 52 second demo](docs/FestiShield.mp4).
 
 | Criterion | Evidence to check | Remaining limitation |
 | --- | --- | --- |
@@ -36,4 +36,4 @@ Use [the event criteria](https://www.wemakedevs.org/aws/winter) and [submission 
 | AWS use | Open AWS local tools. Save an example destination, reload, detect it in a different offer and forget it. | Lambda emulation and DynamoDB Local leave production permissions and scaling untested. |
 | Design and usability | Open the bilingual family card and check that amounts and addresses are absent. Try the narrow mobile view. | Automated layout and accessibility checks need follow-up with real families. |
 | Execution | Run the 44 synthetic checks and the separate QR, OCR, isolation and retention tests in README. | The synthetic cases guided tuning. The historical SMS dataset measures spam detection only. |
-| Video | The opening interaction shows the refund contradiction. Later scenes show private watch, recovery and AWS tooling. | The edited walkthrough uses timed browser captures and synthesized speech. The final YouTube link still needs publication. |
+| Video | The opening interaction shows the refund contradiction. A second example compares replacement QR codes. Later scenes show private watch, recovery and AWS tooling. | The edited walkthrough uses timed browser captures and synthesized speech. The final YouTube link still needs publication. |
