@@ -41,6 +41,7 @@ const { AxeBuilder } = require("@axe-core/playwright");
             "home",
             "parcel",
             "linked",
+            "refundCard",
             "compare",
             "help",
             "repeat",
@@ -234,6 +235,18 @@ im.save('${temp}/image.png')`,
           .evaluateAll((els) => els.map((e) => e.value)),
         ["", ""],
       );
+      await click("#exitCase");
+      await click("#refundDemo");
+      await page.locator("#caseResults").waitFor();
+      assert.equal(await page.locator(".route").count(), 2);
+      await click("#caseFamily");
+      const card = await page.locator("#postcard").getAttribute("aria-label");
+      assert.match(card, /High risk.*UPI.*यूपीआई/);
+      assert.doesNotMatch(card, /499|@|winter|upi:\/\//i);
+      await snap("refundCard");
+      await click("#close");
+      await click("#editCase");
+      await click("#eraseCase");
       await click("#exitCase");
       const local =
         (await page.locator("body").getAttribute("data-runtime")) ===

@@ -62,6 +62,7 @@ function notice(text = "") {
 }
 function change() {
   revision++;
+  $("refundDemo").hidden = !!msg.value;
   notice();
   $("count").textContent =
     msg.value.length.toLocaleString("en-US") + " / 4,000";
@@ -419,9 +420,9 @@ const hindi = {
   "General message":
     "भरोसेमंद नंबर पर खुद संपर्क करके पुष्टि करें। अनजान लिंक न खोलें और ओटीपी साझा न करें।",
 };
-$("family").onclick = async () => {
-  const ctx = $("category").textContent,
-    level = $("level").textContent;
+$("family").onclick = () =>
+  makeFamilyCard($("category").textContent, $("level").textContent, $("step").textContent);
+async function makeFamilyCard(ctx, level, advice) {
   const canvas = node("canvas", "");
   canvas.width = 1080;
   canvas.height = 1080;
@@ -459,7 +460,7 @@ $("family").onclick = async () => {
     }
     c.fillText(line, 64, y);
   }
-  paragraph($("step").textContent, "500 42px DM", 403);
+  paragraph(advice, "500 42px DM", 403);
   paragraph(hindi[ctx], "500 46px Hindi", 711);
   c.fillStyle = "#10284b";
   c.fillRect(0, 954, 1080, 126);
@@ -469,7 +470,7 @@ $("family").onclick = async () => {
   a.href = canvas.toDataURL();
   canvas.setAttribute(
     "aria-label",
-    level + ". " + $("step").textContent + " " + hindi[ctx],
+    level + ". " + advice + " " + hindi[ctx],
   );
   $("content").replaceChildren(
     canvas,

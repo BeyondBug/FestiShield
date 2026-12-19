@@ -154,6 +154,12 @@
     status("");
   }
   $("compare").onclick = $("fromReport").onclick = enter;
+  $("refundDemo").onclick = () => {
+    if (busy || msg.value) return;
+    enter();
+    load(cases[0].slice(2));
+    $("runCase").click();
+  };
   $("exitCase").onclick = () => {
     const v = fields()[0]?.value || "";
     exit();
@@ -202,6 +208,13 @@
         ? "An individual item has strong warning signs."
         : "No direct conflict detected. Confirm independently.");
     $("caseVerdict").append(heading, node("b", text));
+    $("caseFamily").hidden = !r.flow;
+    $("caseFamily").onclick = () =>
+      makeFamilyCard(
+        "Digital payment",
+        r.level,
+        "This code asks you to send money. Do not approve a UPI payment to receive a refund.",
+      );
     if (r.flow) {
       const flow = node("div", "");
       flow.className = "moneyFlow";
