@@ -57,6 +57,9 @@ class Tests(unittest.TestCase):
         self.assertIn("def sms_vote", code)
         scope = {}
         exec(code, scope)
+        from evaluate import run
+
+        self.assertEqual(run(scope["handler"])[1], [])
         self.assertEqual(scope["scan"]("Claim reward"), scan("Claim reward"))
         pair = {"messages": ["Winter cashback ₹99", "upi://pay?pa=demo@ybl&am=99"]}
         self.assertEqual(scope["handler"](pair, None), handler(pair, None))

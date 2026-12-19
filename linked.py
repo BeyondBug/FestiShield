@@ -4,14 +4,11 @@ from collections import defaultdict
 from decimal import Decimal
 import re
 import unicodedata
-from detector import scan, instructions
+from detector import scan, credit_claim
 
 LEVELS = ("Few indicators", "Review carefully", "High risk")
 AMOUNT = re.compile(r"(?:₹|\brs\.?|\binr)\s*(\d[\d,]*(?:\.\d{1,2})?)(?!\d|\.\d)", re.I)
 HANDLE = re.compile(r"[\w.+-]+@(?:ok\w+|ybl|paytm|ibl|axl|upi|apl)\b", re.I)
-CREDIT = re.compile(
-    r"\b(?:refund|cashback|cash back|receive money|paisa milega|paise milenge)\b|रिफंड|कैशबैक|पैसे मिलेंगे"
-)
 
 
 def compare(messages):
@@ -49,10 +46,7 @@ def compare(messages):
         claims[i] = handles
         for handle in handles:
             index["UPI address", handle].add(i)
-        if CREDIT.search(instructions(value)) and not re.search(
-            r"(?:never|do not|no upi pin|not required|already credited|has been credited)",
-            value,
-        ):
+        if credit_claim(value):
             credits.append(i)
         amounts[i] = set(
             Decimal(x.replace(",", "")) for x in AMOUNT.findall(value) if len(x) < 20

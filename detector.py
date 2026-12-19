@@ -6,14 +6,43 @@ from sms_model import sms_vote
 def instructions(text):
     """Remove specific safety phrases, keeping subsequent instructions intact."""
     secret = r"(?:(?:your |a |an )?(?:upi )?(?:otp|pin|password|passcode|cvv)\b)"
+    negative = r"(?:never|do not|don.t|do not need to|don.t need to|do not ask you to|won.t ask you to)"
     for phrase in (
+        rf"{negative} (?:give|tell|disclose|enter|share|send) (?:anyone |us |me )?{secret}",
+        rf"{negative} (?:give (?:anyone )?remote access|install (?:this|our|the) app|send (?:a )?(?:photo|picture) of the code)",
+        rf"{negative} scan (?:a |the )?qr(?: code)?",
+        r"no (?:additional |delivery |shipping )?(?:fee|charge|advance payment)\b",
+        r"\b(?:fee|charge) (?:is |was |has been )?(?:already )?paid\b",
+        r"(?:पिन|ओटीपी) (?:न|मत) (?:डालें|भेजें|बताएं|दें)",
         rf"(?:never|do not|don.t) (?:share|enter|send) {secret}(?:(?:, | or | and ){secret})*",
         rf"no {secret} (?:is )?(?:needed|required)",
         rf"{secret} (?:is )?not (?:needed|required)",
-        r"(?:never|do not|don.t) scan (?:a |the )?qr(?: code)?",
     ):
         text = re.sub(phrase, " ", text)
     return text
+
+
+def credit_claim(text):
+    """Look for an outstanding credit in prose, never in URI fields."""
+    text = re.sub(r"(?:https?://|upi://|www\.)\S+", " ", text.lower())
+    text = re.sub(r"\b(?:no |without |non[- ]?)(?:cash ?back|refunds?)\b", " ", text)
+    text = re.sub(
+        r"\b(?:refund|cash ?back)\b[^.!?;]{0,32}\b(?:credited|completed|received|processed|cancelled)\b",
+        " ",
+        text,
+    )
+    for sentence in re.split(r"[.!?;\n]|\bbut\b", text):
+        if re.search(
+            r"(?:never|do not|don.t|no upi pin|not required|no need|not eligible|cannot)",
+            sentence,
+        ):
+            continue
+        if re.search(
+            r"\b(?:refund|cash ?back|receive money|paisa milega|paise milenge)\b|रिफंड|कैशबैक|पैसे मिलेंगे",
+            sentence,
+        ):
+            return True
+    return False
 
 
 def scan(raw):
@@ -69,7 +98,7 @@ def scan(raw):
     )
     actionable = instructions(s)
     flag(
-        r"(?<!never )(?<!not )\b(?:send|share|enter|reply with) (?:your |the )?(?:verification |login |security )?code\b.{0,45}\b(?:refund|bank|account|cashback|verification)\b",
+        r"(?<!never )(?<!not )\b(?:send|share|enter|reply with) (?:your |the )?(?:verification |login |security |(?:six|6)[ -]digit )?code\b.{0,45}\b(?:refund|bank|account|cashback|verification)\b",
         "Verification code request",
         "Only use a verification code for an action you started. Do not send it to a caller or message sender.",
         6,
@@ -78,7 +107,7 @@ def scan(raw):
     secret = re.search(r"\b(?:otp|cvv|password|pin|passcode)\b|ओटीपी|पिन", actionable)
     if secret:
         request = re.search(
-            r"\b(?:send|share|enter|provide|reply|verify|receive|claim|refund|daalo|bhejo|batao)\b|भेज|बताओ|डाल",
+            r"\b(?:send|tell|give|disclose|share|enter|provide|reply|verify|receive|claim|refund|daalo|bhejo|batao)\b|भेज|बताओ|डाल",
             actionable,
         )
         if request or not re.search(
@@ -97,6 +126,7 @@ def scan(raw):
         "Payment request",
         "An unexpected payment can be a way to collect money or card details.",
         4 if context in ("Parcel delivery", "Gift or prize") else 3,
+        actionable,
     )
     flag(
         r"\burgent\w*|immediately|last chance|expires?|within \d+|right now|तुरंत|अभी|abhi",
@@ -136,16 +166,18 @@ def scan(raw):
         1,
     )
     flag(
-        r"\.apk\b|install (?:this|our|the) app|screen shar(?:ing|e)|remote access",
+        r"\.apk\b|install (?:this|our|the) app(?! from (?:the )?(?:official )?(?:app store|play store|google play))|screen shar(?:ing|e)|remote access",
         "Device access",
         "Do not install files or share your screen on request.",
         6,
+        actionable,
     )
     flag(
-        r"gift card (?:number|code|pin)|scratch (?:the )?card|send (?:a )?(?:photo|picture) of the code",
+        r"gift cards?.{0,42}(?:send|share|text|forward).{0,18}codes?\b|gift card (?:number|code|pin)|scratch (?:the )?card|send (?:a )?(?:photo|picture) of the code",
         "Gift card code",
         "Anyone who has a redemption code may spend the balance.",
         6,
+        actionable,
     )
     flag(
         r"(?:claim|receive|get|collect|refund|cashback).{0,48}(?:scan|approve|upi pin)|(?:scan|approve).{0,48}(?:refund|receive|cashback|reward)|(?:रिफंड|कैशबैक|पैसे पाने).{0,45}(?:स्कैन|पिन)(?! (?:न|मत))",
@@ -203,6 +235,13 @@ def scan(raw):
         payment = {
             k: safe_field(query.get(k, [""])[0]) for k in ("pa", "pn", "am", "cu")
         }
+        if payment["pa"] and credit_claim(s):
+            flag(
+                "upi://pay",
+                "Credit paired with a payment request",
+                "A UPI payment instruction sends money out if approved. Never approve it to collect a credit.",
+                6,
+            )
         if payment["pa"]:
             flag(
                 "upi://pay",

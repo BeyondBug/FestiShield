@@ -7,7 +7,7 @@ source = (
     )
     .replace("from watch import watch_request", "")
     .replace("from linked import compare", "")
-    .replace("from detector import scan, instructions", "")
+    .replace("from detector import scan, credit_claim", "")
     .replace("from features import features", "")
     .replace("from sms_model import sms_vote", "")
 )
