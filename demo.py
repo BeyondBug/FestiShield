@@ -15,7 +15,7 @@ scenes = [
     (
         "imageInput",
         "Start with a screenshot",
-        "Paste a message or upload a screenshot. The text is read on your device. You can correct mistakes and remove personal details before checking.",
+        "Paste a message or upload a screenshot. The text is read on your device. You can correct mistakes and mask common private details before checking.",
     ),
     (
         "imageResult",
@@ -51,6 +51,11 @@ scenes = [
         "help",
         "Act quickly",
         "If someone has already paid, our India guide points them to their bank, the national fraud helpline, and the official reporting portal.",
+    ),
+    (
+        "practice",
+        "Practice together",
+        "Try six short decisions with your family. You get an explanation after every choice. No sign in, no score history, and no messages sent.",
     ),
     (
         "how",
@@ -144,14 +149,14 @@ print(r['step'])""",
             rate = a.getframerate()
             n = a.getnframes()
             full.writeframes(a.readframes(n) + bytes(2 * rate))
-        im = Image.new("RGB", (1920, 1080), "#0b3933")
+        im = Image.new("RGB", (1920, 1080), "#10284b")
         d = ImageDraw.Draw(im)
 
         def label(x, y, s, sz, color="#fff9ef", bold=False):
             d.text((x, y), s, font=font(sz, bold), fill=color)
 
         label(49, 53, "FestiShield", 52, bold=True)
-        label(52, 139, "BEYONDBUG    /    WINTER HACKS", 21, "#94dec3", True)
+        label(52, 139, "BEYONDBUG    /    WINTER HACKS", 21, "#abd8ff", True)
         y = 245
         for part in textwrap.wrap(title, 19):
             label(49, y, part, 39, "#ffbb83", True)
@@ -161,15 +166,15 @@ print(r['step'])""",
             label(52, y, part, 29)
             y += 43
         assert y <= 984, (shot, y)
-        label(53, 983, f"{index + 1:02}   /   {len(scenes)}", 23, "#a2dfcc", True)
-        d.rounded_rectangle((530, 56, 1870, 1024), radius=26, fill="#fef9ef")
+        label(53, 983, f"{index + 1:02}   /   {len(scenes)}", 23, "#abd8ff", True)
+        d.rounded_rectangle((530, 56, 1870, 1024), radius=26, fill="#f4f7fb")
         if shot == "aws":
             for j, line in enumerate(lines):
                 d.text(
                     (590, 108 + j * 52),
                     line,
                     font=font(30, j in [0, 3, 7, 11]),
-                    fill="#103f37",
+                    fill="#10284b",
                 )
         else:
             pic = Image.open(shots / (shot + ".png")).convert("RGB")
