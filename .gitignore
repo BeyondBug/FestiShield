@@ -10,3 +10,4 @@ captures/
 .ruff_cache/
 .playwright-mcp/
 !docs/FestiShield.mp4
+.runtime/
