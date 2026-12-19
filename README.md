@@ -1,5 +1,7 @@
 # FestiShield · BeyondBug
 
+[Watch the narrated demo](docs/FestiShield.mp4) · [Mobile view](docs/mobile.webp) · [Submission checklist](SUBMISSION.md)
+
 **Should I pay ₹9 to release a Christmas parcel?** FestiShield checks the message, explains which parts deserve attention, and helps people warn their families without forwarding the suspicious content.
 
 ![The FestiShield text, screenshot and QR scanner](docs/home.webp)
@@ -24,6 +26,16 @@ echo 'Parcel held. Pay ₹9 immediately at https://parcel.example' | python3 sca
 ```
 
 Only use redacted examples. Never paste a real password, PIN or OTP.
+
+## Explore the scanner
+
+- **Sample inbox** loads one of six fictional messages into the editor. Edit any detail before checking.
+- **Mask details** replaces common email addresses, long numbers and some labelled codes locally. Review the result before sending. It can miss private information and change the meaning of a message.
+- **Link review** shows unvisited host names for explicit HTTP, HTTPS and www links. It separates user information before @ from the host and omits paths and query values in the host panel. The original message is still shown in the evidence panel.
+- **Practice** lets you make six decisions about winter sales, parcels, cashback and other requests. Explanations and scores stay in the current tab.
+- **New check** clears the current message and result. It cannot remove text already copied or files already downloaded.
+
+![Parcel evidence and destination details](docs/report.webp)
 
 ## What happens during a check
 
@@ -51,7 +63,7 @@ To reproduce, install requirements-train.txt in a separate environment and run p
 
 ## Test and rebuild
 
-Run python -m unittest -v for 11 checks including an in-memory HTTP test, a real AWS CLI packaging run and execution of the extracted handler. For browser checks, leave the local server running. Use Node 22.12+, Chromium, qrencode, and Noto Sans Regular under /usr/share/fonts/noto. Set CHROMIUM if the executable is outside /usr/bin/chromium.
+Run python -m unittest -v for 13 checks including an in-memory HTTP test, a real AWS CLI packaging run and execution of the extracted handler. For browser checks, leave the local server running. Use Node 22.12+, Chromium, qrencode, and a system installation of Noto Sans Regular. Set CHROMIUM if the executable is outside /usr/bin/chromium.
 
 ```sh
 npm ci
@@ -61,6 +73,19 @@ CAPTURE=captures npm test
 Playwright checks 320, 390, 768 and 1440 pixel layouts, download and clipboard behavior, sample results, dialogs, screenshot extraction and a generated UPI QR. Axe checks home and parcel results at desktop width. Automated checks do not replace user testing.
 
 For the narrated demo install Piper TTS 1.9.2 and FFmpeg with libx264, place [LJ Speech medium](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium) and its adjacent .onnx.json configuration together, then run python demo.py captures /path/to/en_US-ljspeech-medium.onnx. The walkthrough combines browser captures, local AWS tooling output and synthesized narration.
+
+## Development checks
+
+Pull requests and pushes to main run [.github/workflows/checks.yml](.github/workflows/checks.yml) with read-only repository access. CI checks the npm lockfile and Python runtime dependency, packages the handler and runs local browser workflows. It has no deployment step. Run these additional checks locally before a release.
+
+```sh
+gitleaks git --redact .
+npm audit --audit-level=moderate
+uvx pip-audit -r requirements.txt
+uvx pip-audit -r requirements-train.txt
+```
+
+Known-dependency and secret scans are limited to their rules and advisories. They cannot certify that the application is secure. Keep image decoders updated. This loopback server is for local use only.
 
 ## Optional private AWS deployment
 
@@ -78,10 +103,10 @@ The build embeds features, model and detector into the Lambda resource. AWS CLI 
 aws cloudformation delete-stack --stack-name festishield-demo --region ap-south-1
 ```
 
-Keep the demo bound to loopback. The bridge prints verdicts, uses temporary files for CLI responses and has no scan database. Browser features, local processes and CLI history if enabled can expose data. In cloud mode checked text leaves the device. The demo does not verify sender identity, query reputation databases or authenticate displayed payees.
+Keep the demo bound to loopback. The bridge uses temporary files for CLI responses, omits verdicts from its logs and has no scan database. Local mode runs the AWS CLI with an isolated configuration. Browser features, local processes and CLI history if enabled can expose data. In cloud mode checked text leaves the device. The demo does not verify sender identity, query reputation databases or authenticate displayed payees.
 
 ## Research and credits
 
 - [FTC holiday package scams](https://consumer.ftc.gov/consumer-alerts/2024/12/scammers-are-delivering-phishing-messages-holiday-season), [charity verification](https://consumer.ftc.gov/consumer-alerts/2026/11/how-avoid-charity-scams-when-donating-giving-tuesday), [NPCI payment guidance](https://www.npci.org.in/fraud-awareness) and [India's cybercrime portal](https://cybercrime.gov.in/). The six UI samples are fictional.
-- OpenAI Codex assisted with research, implementation, tests, documentation and demo production. OpenAI image generation created the fox illustration. Piper generated speech using the LJ Speech model trained on public domain recordings.
+- OpenAI Codex assisted with research, implementation, tests, documentation and demo production. OpenAI image generation created the alpine artwork and earlier fox illustration. Piper generated speech using the LJ Speech model trained on public domain recordings.
 - Locally bundled Lucide icons and DM Sans, Fraunces and Noto Sans Devanagari fonts include license notices under assets. System and build tools include AWS CLI, Tesseract, ZBar, Python, Pillow, scikit-learn, NumPy, SciPy, Playwright, axe-core, Chromium, qrencode, Piper, Noto Sans and FFmpeg. Tool binaries are not bundled.
