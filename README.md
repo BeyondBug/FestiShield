@@ -114,7 +114,7 @@ To reproduce, install requirements-train.txt in a separate environment and run p
 
 Run `python evaluate.py` to check 44 synthetic situations across 36 single messages and eight comparisons. The [original cases](scenarios.json) were committed at 58666d9 before adjusting the rules. The baseline missed five of 21 expected high warnings and raised ten extra high warnings on the other 23 cases. The revised handler matches all 44 expectations in both the package and the local AWS runtime. The test combines Review carefully and Few indicators into one group. These cases guided tuning and cannot estimate real-world accuracy.
 
-Run python -m unittest -v for 26 checks including an in-memory HTTP test, a real AWS CLI packaging run and execution of the extracted handler. For browser checks, leave the local server running. Use Node 22.12+, Chromium, qrencode, and a system installation of Noto Sans Regular. Set CHROMIUM if the executable is outside /usr/bin/chromium.
+Run python -m unittest -v for 32 checks including an in-memory HTTP test, a real AWS CLI packaging run and execution of the extracted handler. For browser checks, leave the local server running. Use Node 22.12+, Chromium, qrencode, and a system installation of Noto Sans Regular. Set CHROMIUM if the executable is outside /usr/bin/chromium.
 
 ```sh
 npm ci
@@ -150,3 +150,15 @@ The recovery checklists draw on the [FTC recovery guide](https://consumer.ftc.go
 - [FTC holiday package scams](https://consumer.ftc.gov/consumer-alerts/2024/12/scammers-are-delivering-phishing-messages-holiday-season), [charity verification](https://consumer.ftc.gov/consumer-alerts/2026/11/how-avoid-charity-scams-when-donating-giving-tuesday), [NPCI payment guidance](https://www.npci.org.in/fraud-awareness) and [India's cybercrime portal](https://cybercrime.gov.in/). The six UI samples are fictional.
 - OpenAI Codex assisted with research, implementation, tests, documentation and demo production. OpenAI image generation created the alpine artwork and earlier fox illustration. Piper generated speech using the LJ Speech model trained on public domain recordings.
 - Locally bundled [Lucide icons](https://lucide.dev/) and DM Sans, Fraunces and Noto Sans Devanagari fonts include license notices under assets. System and build tools include AWS CLI, Tesseract, ZBar, Python, Pillow, scikit-learn, NumPy, SciPy, Playwright, axe-core, Chromium, qrencode, Piper, Noto Sans and FFmpeg. Tool binaries are not bundled.
+
+## Simulated user sessions
+
+Three AI agents exercised the app with synthetic inputs. These checks do not measure human usability or real-world detection accuracy.
+
+| Session | Failure reproduced | Repeatable check |
+| --- | --- | --- |
+| First visit on a phone | The refund shortcut was below the first screen and the Sender label wrapped mid-word. | Open at 320×568 and 390×844. Check the shortcut before scrolling, inspect both arrows and return to a custom scan. |
+| Keyboard and privacy | Back followed by Clear left the previous payment in hidden report elements. Edit and Remove lost focus. | Use Tab and Enter to run a check, clear it, edit a comparison and remove an item. Verify focus and inspect the private download. |
+| Multilingual shopper | Safety advice could trigger a warning while Hindi or Hinglish QR requests escaped it. | Run the language and linked tests, including a settled refund, a follow-up request and prices written in rupees. |
+
+Overlapping sessions also exposed a local emulator crash. The bridge queues requests for its single emulator. The browser suite starts with four concurrent checks, then simulates image responses arriving in reverse order and tests manual correction and clearing. Separate generated QR images exercise the real decoder. The local queue is intended for a desktop demo. Production throughput has not been evaluated.

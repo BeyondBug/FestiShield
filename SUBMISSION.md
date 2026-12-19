@@ -28,7 +28,7 @@ Consult the [official overview](https://www.wemakedevs.org/aws/winter), [rules u
 
 ## Judge walkthrough
 
-Use [the event criteria](https://www.wemakedevs.org/aws/winter) and [submission rules](https://www.wemakedevs.org/aws/winter/rules) alongside the [2 minute 52 second demo](docs/FestiShield.mp4).
+Use [the event criteria](https://www.wemakedevs.org/aws/winter) and [submission rules](https://www.wemakedevs.org/aws/winter/rules) alongside the [2 minute 51 second demo](docs/FestiShield.mp4).
 
 | Criterion | Evidence to check | Remaining limitation |
 | --- | --- | --- |
