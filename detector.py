@@ -8,6 +8,10 @@ def instructions(text):
     secret = r"(?:(?:your |a |an )?(?:upi )?(?:otp|pin|password|passcode|cvv)\b)"
     negative = r"(?:never|do not|don.t|do not need to|don.t need to|do not ask you to|won.t ask you to)"
     for phrase in (
+        rf"\b{secret} (?:kabhi (?:bhi )?)?(?:kisi ko )?share (?:mat|nahi|na) (?:karo|karein|karna)\b",
+        r"(?:पिन|ओटीपी) (?:कभी )?साझा (?:न|मत) (?:करें|करना)",
+        r"\bscan (?:kabhi )?(?:mat|nahi|na) (?:karo|karein|karna)\b",
+        r"स्कैन (?:कभी )?(?:न|मत) (?:करें|करना)",
         rf"{negative} (?:give|tell|disclose|enter|share|send) (?:anyone |us |me )?{secret}",
         rf"{negative} (?:give (?:anyone )?remote access|install (?:this|our|the) app|send (?:a )?(?:photo|picture) of the code)",
         rf"{negative} scan (?:a |the )?qr(?: code)?",
@@ -25,20 +29,23 @@ def instructions(text):
 def credit_claim(text):
     """Look for an outstanding credit in prose, never in URI fields."""
     text = re.sub(r"(?:https?://|upi://|www\.)\S+", " ", text.lower())
+    # Periods in currency abbreviations and decimal amounts are not sentence breaks.
+    text = re.sub(r"\brs\.(?=\s*\d)|(?<=\d)\.(?=\d)", " ", text)
     text = re.sub(r"\b(?:no |without |non[- ]?)(?:cash ?back|refunds?)\b", " ", text)
     text = re.sub(
-        r"\b(?:refund|cash ?back)\b[^.!?;]{0,32}\b(?:credited|completed|received|processed|cancelled)\b",
+        r"\b(?:refund|cash ?back)\b[^.!?;।\n]{0,32}(?<!not )(?<!not yet )(?<!never )\b(?:credited|completed|received|processed|cancelled)\b",
         " ",
         text,
     )
-    for sentence in re.split(r"[.!?;\n]|\bbut\b", text):
+    text = re.sub(r"रिफ़?ंड (?:आ गया है|मिल गया है)", " ", text)
+    for sentence in re.split(r"[.!?;।\n]|\bbut\b", text):
         if re.search(
             r"(?:never|do not|don.t|no upi pin|not required|no need|not eligible|cannot)",
             sentence,
         ):
             continue
         if re.search(
-            r"\b(?:refund|cash ?back|receive money|paisa milega|paise milenge)\b|रिफंड|कैशबैक|पैसे मिलेंगे",
+            r"\b(?:refund|cash ?back|receive money|paisa (?:wapas )?milega|paise (?:wapas )?milenge)\b|रिफ़?ंड|कैशबैक|(?:पैसे|वापस) मिलेंगे",
             sentence,
         ):
             return True
@@ -77,7 +84,7 @@ def scan(raw):
                     "Look up the organisation independently and confirm its donation channel.",
                 ),
                 (
-                    "cashback|refund|upi|रिफंड|कैशबैक",
+                    "cashback|refund|upi|रिफ़?ंड|कैशबैक|पैसे प्राप्त|पैसे पाने|वापस मिलेंगे|paise paane|paisa wapas",
                     "Digital payment",
                     "Check your bank app directly. Receiving money does not require a UPI PIN.",
                 ),
@@ -180,7 +187,7 @@ def scan(raw):
         actionable,
     )
     flag(
-        r"(?:claim|receive|get|collect|refund|cashback).{0,48}(?:scan|approve|upi pin)|(?:scan|approve).{0,48}(?:refund|receive|cashback|reward)|(?:रिफंड|कैशबैक|पैसे पाने).{0,45}(?:स्कैन|पिन)(?! (?:न|मत))",
+        r"(?:claim|receive|get|collect|refund|cashback).{0,48}(?:scan|approve|upi pin)|(?:scan|approve).{0,48}(?:refund|receive|cashback|reward)|(?:रिफ़?ंड|कैशबैक|पैसे पाने|पैसे प्राप्त करने|paise paane).{0,45}(?:स्कैन|पिन|\bscan\b)(?! (?:न|मत))",
         "Payment disguised as a credit",
         "Scanning a payment QR and entering your UPI PIN sends money. A credit does not require your PIN.",
         6,
