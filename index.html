@@ -263,20 +263,20 @@
           do not verify senders or visit links.
         </p>
       </details>
+      <h3>How related checks work</h3>
+      <p>
+        Only combine items from the same situation. We look for a refund paired
+        with a payment, a changed amount or payee, and repeated hosts or payment
+        addresses. Matching addresses alone do not prove fraud. The combined
+        warning keeps the strongest individual or comparison signal.
+      </p>
       <h3>Where your data goes</h3>
       <p id="privacyText"></p
     ></template>
-    <template id="help"
-      ><p>If you’ve already sent money in India, act quickly.</p>
-      <h3>1. Contact your bank</h3>
+    <template id="help">
       <p>
-        Use the number in your banking app or on your card. Report the
-        transaction and ask to block the affected card or account.
-      </p>
-      <h3>2. Report the fraud</h3>
-      <p>
-        Call the national financial cyber fraud helpline. Save the transaction
-        ID, screenshots and sender details.
+        Choose what happened. If money left your account in India, contact your
+        bank and call 1930 immediately.
       </p>
       <div class="row">
         <a class="primary" href="tel:1930"
@@ -289,12 +289,27 @@
           >Report online<i data-i="arrow-up-right"></i
         ></a>
       </div>
-      <h3>3. Secure your accounts</h3>
-      <p>
-        If you gave away a password or one-time code, contact the provider
-        through its official channel and change affected passwords from a
-        trusted device.
-      </p></template
-    >
+      <label for="incident">What happened?</label>
+      <select id="incident">
+        <option value="paid">I sent money</option>
+        <option value="code">I shared a password, PIN or OTP</option>
+        <option value="link">I opened a link</option>
+        <option value="app">I installed an app or gave remote access</option>
+        <option value="nothing">I only received a message</option>
+      </select>
+      <div id="recovery"></div>
+      <p class="fine" role="status" id="progress"></p>
+      <p class="fine">
+        This checklist is private to this dialog. It does not contact your bank
+        or file a report.
+      </p>
+      <a
+        class="link"
+        href="https://consumer.ftc.gov/articles/what-do-if-you-were-scammed"
+        target="_blank"
+        rel="noreferrer"
+        >Read recovery guidance ↗</a
+      >
+    </template>
   </body>
 </html>

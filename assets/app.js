@@ -188,6 +188,7 @@ document.querySelectorAll("[data-dialog]").forEach((b) => {
         $("content").append(d);
       });
     } else $("content").append($(key).content.cloneNode(true));
+    if (key === "help") startRecovery();
     if (key === "how")
       $("privacyText").textContent =
         "Images are read locally. " +
@@ -590,3 +591,76 @@ $("practice").onclick = () => {
   next();
   $("modal").showModal();
 };
+
+function startRecovery() {
+  const bank =
+    "Contact your bank using the official app or the number on your card. Ask it to protect the affected account.";
+  const evidence =
+    "Keep the messages, sender details, transaction IDs and screenshots for your report.";
+  const update =
+    "From a trusted device, change affected passwords and any reused passwords. Sign out unfamiliar sessions.";
+  const steps = {
+    paid: [
+      bank,
+      "Report the transaction to your bank or payment provider immediately. Ask if it can be stopped or reversed.",
+      "Call 1930 and report the fraud on the national cybercrime portal.",
+      evidence,
+    ],
+    code: [
+      "Contact the affected service through its official support channel. For banking details, call your bank immediately.",
+      update,
+      "Check recent transactions and account activity. If money moved, follow the payment checklist.",
+      evidence,
+    ],
+    link: [
+      "Close the page without providing information or opening downloads.",
+      "If you entered credentials, switch to the password checklist. If you installed software, switch to the app checklist.",
+      "Update your device security software and run a scan.",
+    ],
+    app: [
+      "End any remote session. Stop using the affected device for banking until it has been checked.",
+      "From another trusted device, contact your bank and check recent account activity.",
+      update,
+      "Update security software and run a scan. Contact trusted technical support for help removing suspicious software.",
+    ],
+    nothing: [
+      "Avoid the link and do not reply with personal information.",
+      "Verify the claim through a contact or app you already trust.",
+      "Report the message as spam and block the sender if appropriate.",
+    ],
+  };
+  const completed = new Set();
+  function draw() {
+    const choice = $("incident").value;
+    const panel = $("recovery");
+    panel.replaceChildren();
+    function progress() {
+      const count = panel.querySelectorAll("input:checked").length;
+      $("progress").textContent =
+        count +
+        " of " +
+        steps[choice].length +
+        " steps checked · Closes without saving";
+    }
+    for (const [n, text] of steps[choice].entries()) {
+      const id = choice + n,
+        label = node("label", ""),
+        input = node("input", "");
+      input.type = "checkbox";
+      input.checked = completed.has(id);
+      input.onchange = () => {
+        if (input.checked) completed.add(id);
+        else completed.delete(id);
+        progress();
+      };
+      label.append(input, node("span", text));
+      panel.append(label);
+    }
+    progress();
+  }
+  $("incident").onchange = draw;
+  draw();
+}
+$("modal").addEventListener("close", () => {
+  $("content").replaceChildren();
+});

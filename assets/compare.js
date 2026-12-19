@@ -201,25 +201,51 @@
         ? "An individual item has strong warning signs."
         : "No direct conflict detected. Confirm independently.");
     $("caseVerdict").append(heading, node("b", text));
-    if(r.flow){
-      const flow=node("div","")
-      flow.className="moneyFlow"
-      for (const [caption,from,to,amount,ref] of [
-       ["What the message suggests","Sender","You",r.flow.promised,r.flow.incoming],
-       ["If you approve the payment","You","Payee",r.flow.requested,r.flow.outgoing]
-      ]){
-        const panel=node("div","")
-        panel.append(node("b",caption+" · Item "+ref))
-        const path=node("div","");path.className="route"
-        for(const label of [from,to]){
-          const point=node("span","")
-          withIcon(point,label==="You"?"smartphone":label==="Sender"?"message-square-text":"badge-indian-rupee",label)
-          path.append(point)
-          if(label===from)path.append(node("strong",amount?"₹"+amount:"Amount unknown"))
+    if (r.flow) {
+      const flow = node("div", "");
+      flow.className = "moneyFlow";
+      for (const [caption, from, to, amount, ref] of [
+        [
+          "What the message suggests",
+          "Sender",
+          "You",
+          r.flow.promised,
+          r.flow.incoming,
+        ],
+        [
+          "If you approve the payment",
+          "You",
+          "Payee",
+          r.flow.requested,
+          r.flow.outgoing,
+        ],
+      ]) {
+        const panel = node("div", "");
+        panel.append(node("b", caption + " · Item " + ref));
+        const path = node("div", "");
+        path.className = "route";
+        for (const label of [from, to]) {
+          const point = node("span", "");
+          withIcon(
+            point,
+            label === "You"
+              ? "smartphone"
+              : label === "Sender"
+                ? "message-square-text"
+                : "badge-indian-rupee",
+            label,
+          );
+          path.append(point);
+          if (label === from)
+            path.append(
+              node("strong", amount ? "₹" + amount : "Amount unknown"),
+            );
         }
-        panel.append(path);flow.append(panel)
+        panel.append(path);
+        flow.append(panel);
       }
-      $("caseVerdict").append(flow);iconize()
+      $("caseVerdict").append(flow);
+      iconize();
     }
     const out = [
       "FestiShield · Combined check",
