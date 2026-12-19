@@ -1,0 +1,419 @@
+const $ = (id) => document.getElementById(id);
+const examples = {
+  Parcel:
+    "Your Christmas parcel is held. Pay ₹9 within 10 minutes at https://parcel.example/release",
+  Voucher: "You won a New Year gift voucher! Send OTP to claim immediately.",
+  Cashback: "Scan QR and enter UPI PIN to receive ₹500 cashback.",
+  Charity:
+    "Urgent winter relief donation! Transfer money to help@ybl immediately.",
+  Sale: "Winter sale! 90% off, pay advance now at deals.example",
+  Routine: "Your order will arrive tomorrow. Track it in the app.",
+};
+const labels = [
+  "Parcel delivery",
+  "Gift voucher",
+  "UPI cashback",
+  "Charity appeal",
+  "Winter sale",
+  "Routine text",
+];
+const icons = [
+  "package",
+  "gift",
+  "badge-indian-rupee",
+  "heart-handshake",
+  "shopping-bag",
+  "mail-check",
+];
+const advice = [
+  "An unexpected redelivery fee can be a way to collect card details. Look up tracking in the shopping app you already use.",
+  "An unsolicited prize should not require a login code. Check your rewards directly in the issuer’s app.",
+  "Entering a PIN to approve a UPI payment sends money. A reward does not require your PIN.",
+  "Find the charity’s official site separately. Compare the donation address and resist pressure to transfer immediately.",
+  "Look up the seller outside the offer. Extreme discounts paired with advance payments merit a second look.",
+  "An order update without links or demands can be routine. Verify it directly if you were not expecting an order.",
+];
+const cloud = document.body.dataset.runtime === "AWS LAMBDA";
+const msg = $("msg"),
+  check = $("check");
+let mode = "text",
+  revision = 0,
+  warning = "",
+  reading = "",
+  busy = false;
+function iconize() {
+  document.querySelectorAll("[data-i]").forEach((i) => {
+    i.style.setProperty("--icon", "url(/assets/icons/" + i.dataset.i + ".svg)");
+    i.setAttribute("aria-hidden", "true");
+  });
+}
+function node(tag, text) {
+  const n = document.createElement(tag);
+  n.textContent = text;
+  return n;
+}
+function withIcon(b, name, txt) {
+  const i = document.createElement("i");
+  i.dataset.i = name;
+  b.replaceChildren(i, txt);
+}
+function notice(text = "") {
+  $("notice").textContent = text;
+}
+function change() {
+  revision++;
+  notice();
+  $("count").textContent =
+    msg.value.length.toLocaleString("en-US") + " / 4,000";
+  $("clear").hidden = !msg.value;
+  $("paste").hidden = !!msg.value;
+}
+function tab(next) {
+  mode = next;
+  revision++;
+  notice();
+  document
+    .querySelectorAll("[data-mode]")
+    .forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === mode));
+  $("input").hidden = next !== "text";
+  $("upload").hidden = next === "text";
+  $("pick").textContent =
+    next === "qr" ? "Choose a QR code" : "Choose a screenshot";
+  check.querySelector("span").textContent =
+    next === "text" ? "Check for scams" : "Choose image";
+  $("hint").textContent =
+    mode === "text"
+      ? cloud
+        ? "Text goes to AWS Mumbai. Remove personal details and codes."
+        : "Remove personal details and codes before checking."
+      : "Images stay on this device. Review extracted text before checking.";
+}
+document
+  .querySelectorAll("[data-mode]")
+  .forEach((b) => (b.onclick = () => tab(b.dataset.mode)));
+$("runtime").textContent = cloud ? "AWS Mumbai" : "On this device";
+msg.oninput = change;
+$("clear").onclick = () => {
+  msg.value = "";
+  change();
+  msg.focus();
+};
+$("paste").onclick = async () => {
+  const id = revision;
+  try {
+    const text = await navigator.clipboard.readText();
+    if (id !== revision) return;
+    if (!text || text.length > 4000) throw Error();
+    msg.value = text;
+    change();
+    msg.focus();
+  } catch {
+    notice("Paste up to 4,000 characters directly into the message field.");
+    msg.focus();
+  }
+};
+function back(clear = false) {
+  window.speechSynthesis?.cancel();
+  $("report").hidden = true;
+  $("composer").hidden = false;
+  $("samples").hidden = false;
+  if (clear) $("clear").click();
+  tab("text");
+  msg.focus();
+  $("composer").scrollIntoView({ block: "nearest" });
+}
+$("back").onclick = () => back();
+$("again").onclick = () => back(true);
+function loadExample(key) {
+  if ($("modal").open) $("modal").close();
+  back();
+  msg.value = examples[key];
+  change();
+}
+Object.keys(examples).forEach((key, i) => {
+  const b = node("button", "");
+  withIcon(b, icons[i], labels[i]);
+  b.onclick = () => loadExample(key);
+  $("examples").append(b);
+});
+const names = { guide: "Scam guide", how: "How it works", help: "Get help" };
+document.querySelectorAll("[data-dialog]").forEach((b) => {
+  const key = b.dataset.dialog;
+  if (b.closest("nav")) b.setAttribute("aria-label", names[key]);
+  b.onclick = () => {
+    $("title").textContent = names[key];
+    $("content").replaceChildren();
+    if (key === "guide") {
+      Object.keys(examples).forEach((key, i) => {
+        const d = node("details", ""),
+          tryIt = node("button", "Try this example →");
+        tryIt.onclick = () => loadExample(key);
+        d.append(node("summary", labels[i]), node("p", advice[i]), tryIt);
+        $("content").append(d);
+      });
+    } else $("content").append($(key).content.cloneNode(true));
+    if (key === "how")
+      $("privacyText").textContent =
+        "Images are read locally. " +
+        (cloud
+          ? "Checked text is sent to AWS Lambda in Mumbai."
+          : "Text is processed on this device through the AWS CLI and a local Lambda adapter.") +
+        " The app keeps no scan history.";
+    iconize();
+    $("modal").showModal();
+  };
+});
+$("close").onclick = () => $("modal").close();
+function loading(active) {
+  busy = active;
+  check.disabled = active;
+  check.querySelector("span").textContent = active
+    ? mode === "text"
+      ? "Checking…"
+      : "Reading image…"
+    : mode === "text"
+      ? "Check for scams"
+      : "Choose image";
+}
+async function request(url, type, body) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": type },
+    body,
+    signal: AbortSignal.timeout(18000),
+  });
+  const r = await res.json();
+  if (r.error) throw Error(r.error);
+  return r;
+}
+async function image(file) {
+  if (!file || busy) return;
+  const id = revision;
+  loading(true);
+  notice();
+  try {
+    const r = await request("/extract/" + mode, file.type, file);
+    if (id !== revision) return;
+    tab("text");
+    msg.value = r.text;
+    change();
+    notice("Review the extracted text for errors before checking.");
+    msg.focus();
+  } catch (e) {
+    if (id === revision) notice(e.message);
+  } finally {
+    loading(false);
+  }
+}
+$("drop").onclick = () => $("file").click();
+$("file").onchange = (e) => {
+  image(e.target.files[0]);
+  e.target.value = "";
+};
+$("drop").ondragover = (e) => e.preventDefault();
+$("drop").ondrop = (e) => {
+  e.preventDefault();
+  image(e.dataTransfer.files[0]);
+};
+document.addEventListener("paste", (e) => {
+  if (
+    !$("upload").hidden &&
+    !$("composer").hidden &&
+    e.clipboardData.files.length
+  ) {
+    e.preventDefault();
+    image(e.clipboardData.files[0]);
+  }
+});
+function render(r) {
+  const high = r.level === "High risk",
+    low = r.level === "Few indicators";
+  $("composer").hidden = true;
+  $("samples").hidden = true;
+  $("report").hidden = false;
+  $("level").textContent = r.level;
+  $("level").style.color = high ? "#b03c21" : low ? "#105849" : "#955308";
+  $("category").textContent = r.context;
+  $("step").textContent =
+    (high
+      ? "Pause. Don’t follow the request. "
+      : low
+        ? "We found no strong warning signs. "
+        : "Verify this before acting. ") + r.step;
+  const info = [];
+  if (r.payment) {
+    const { pa, pn, am, cu } = r.payment;
+    info.push(
+      "UPI payment request",
+      "Payee: " + (pa || "Unknown"),
+      "Name (unverified): " + (pn || "Missing"),
+      "Amount: " +
+        (am ? am + " " + (cu || "currency unspecified") : "Not specified"),
+    );
+  }
+  if (r.hosts.length)
+    info.push(
+      "Link destinations (unverified)",
+      ...r.hosts.map((h) => h.replaceAll(".", "[.]")),
+    );
+  $("details").textContent = info.join("\n");
+  $("hits").replaceChildren();
+  $("reason").textContent = r.hits.length
+    ? "What we spotted"
+    : "Before you act";
+  for (const h of r.hits) {
+    const a = node("article", "");
+    a.append(node("b", h.title), node("mark", h.quote), node("p", h.why));
+    $("hits").append(a);
+  }
+  if (!r.hits.length)
+    $("hits").append(
+      node(
+        "p",
+        "Short or unfamiliar messages may contain too little information. We cannot verify who sent this.",
+      ),
+    );
+  $("model").textContent =
+    "SMS model · " +
+    (r.model === "Scam-like" ? "Spam-like" : r.model) +
+    ". This scan cannot confirm safety.";
+  warning =
+    "FestiShield · " +
+    r.level +
+    ". " +
+    r.context +
+    ". " +
+    $("step").textContent +
+    " " +
+    r.hits
+      .slice(0, 2)
+      .map((h) => h.why)
+      .join(" ");
+  reading = warning;
+  $("feedback").textContent = "";
+  $("listen").hidden = !window.speechSynthesis;
+  $("report").focus({ preventScroll: true });
+  $("report").scrollIntoView({ block: "start" });
+}
+$("copy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(warning);
+    $("feedback").textContent = "Copied without the original message or links.";
+  } catch {
+    $("feedback").textContent = warning;
+  }
+};
+$("listen").onclick = () => {
+  if (speechSynthesis.speaking) {
+    speechSynthesis.cancel();
+    return;
+  }
+  const u = new SpeechSynthesisUtterance(reading);
+  u.lang = "en-IN";
+  u.onerror = () => {
+    $("feedback").textContent = "Voice unavailable on this device.";
+  };
+  speechSynthesis.speak(u);
+};
+check.onclick = async () => {
+  if (mode !== "text") return $("file").click();
+  if (!msg.value.trim()) {
+    notice("Enter a message or choose an example below.");
+    msg.focus();
+    return;
+  }
+  const id = revision;
+  loading(true);
+  notice();
+  try {
+    const r = await request(
+      "/scan",
+      "application/json",
+      JSON.stringify({ message: msg.value }),
+    );
+    if (id === revision) render(r);
+  } catch (e) {
+    if (id === revision) notice(e.message);
+  } finally {
+    loading(false);
+  }
+};
+iconize();
+change();
+tab("text");
+const hindi = {
+  "Parcel delivery":
+    "डिलीवरी शुल्क देने से पहले अपने शॉपिंग ऐप में ऑर्डर जाँचें। मैसेज में आए लिंक पर भुगतान न करें।",
+  "Gift or prize":
+    "इनाम पाने के लिए किसी को भी ओटीपी या गिफ्ट कार्ड का कोड न दें। आधिकारिक ऐप में जाँचें।",
+  "Digital payment":
+    "पैसे पाने के लिए यूपीआई पिन की ज़रूरत नहीं होती। भुगतान करने से पहले नाम और रकम जाँचें।",
+  "Shopping offer":
+    "जल्दबाज़ी में पैसे न भेजें। दुकान की आधिकारिक वेबसाइट पर जाकर ऑफर की जाँच करें।",
+  "Charity appeal":
+    "दान देने से पहले संस्था की आधिकारिक वेबसाइट पर भुगतान की जानकारी जाँचें।",
+  "General message":
+    "भरोसेमंद नंबर पर खुद संपर्क करके पुष्टि करें। अनजान लिंक न खोलें और ओटीपी साझा न करें।",
+};
+$("family").onclick = async () => {
+  const ctx = $("category").textContent,
+    level = $("level").textContent;
+  const canvas = node("canvas", "");
+  canvas.width = 1080;
+  canvas.height = 1080;
+  canvas.id = "postcard";
+  $("title").textContent = "Family card";
+  const a = node("a", "Save PNG");
+  a.className = "primary";
+  a.download = "FestiShield-advice.png";
+  const c = canvas.getContext("2d");
+  await Promise.all([
+    document.fonts.load("500 46px Hindi"),
+    document.fonts.load("550 70px Fraunces"),
+    document.querySelector(".intro img").decode(),
+  ]);
+  c.fillStyle = "#fef9ef";
+  c.fillRect(0, 0, 1080, 1080);
+  c.drawImage(document.querySelector(".intro img"), 430, 15, 610, 204);
+  c.fillStyle = "#103f37";
+  c.font = "650 55px Fraunces";
+  c.fillText("FestiShield", 64, 125);
+  c.fillStyle = level === "High risk" ? "#a33a20" : "#105849";
+  c.font = "550 70px Fraunces";
+  c.fillText(level, 64, 316);
+  c.fillStyle = "#103f37";
+  function paragraph(text, font, y) {
+    c.font = font;
+    let line = "";
+    for (const word of text.split(" ")) {
+      if (c.measureText(line + word).width > 948) {
+        c.fillText(line, 64, y);
+        line = "";
+        y += 62;
+      }
+      line += word + " ";
+    }
+    c.fillText(line, 64, y);
+  }
+  paragraph($("step").textContent, "500 42px DM", 403);
+  paragraph(hindi[ctx], "500 46px Hindi", 711);
+  c.fillStyle = "#103f37";
+  c.fillRect(0, 954, 1080, 126);
+  c.fillStyle = "#fff";
+  c.font = "600 35px DM";
+  c.fillText("Financial fraud in India? Call 1930 immediately.", 64, 1030);
+  a.href = canvas.toDataURL();
+  canvas.setAttribute(
+    "aria-label",
+    level + ". " + $("step").textContent + " " + hindi[ctx],
+  );
+  $("content").replaceChildren(
+    canvas,
+    node(
+      "p",
+      "Only the advice and risk level are included. Your message and payment details stay out of the card.",
+    ),
+    a,
+  );
+  $("modal").showModal();
+};

@@ -1,75 +1,176 @@
 import json, subprocess, tempfile, os, threading, sys
 from pathlib import Path
-from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from detector import handler
 from extract import extract
 import mimetypes
 
-cloud='--cloud' in sys.argv
-slots=threading.BoundedSemaphore(4)
+cloud = "--cloud" in sys.argv
+slots = threading.BoundedSemaphore(4)
+
+
 class Server(BaseHTTPRequestHandler):
-    def log_message(self,*args): pass
-    def send(self,data,status=200,html=False):
-        body=data if html else json.dumps(data).encode()
+    def log_message(self, *args):
+        pass
+
+    def send(self, data, status=200, html=False):
+        body = data if html else json.dumps(data).encode()
         self.send_response(status)
-        self.send_header('Content-Type',('text/html' if html else 'application/json')+'; charset=utf-8')
-        self.send_header('Content-Length',str(len(body)))
-        self.send_header('Cache-Control','no-store')
-        self.send_header('Content-Security-Policy',"default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
+        self.send_header(
+            "Content-Type",
+            ("text/html" if html else "application/json") + "; charset=utf-8",
+        )
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+        )
         self.end_headers()
         self.wfile.write(body)
+
     def do_GET(self):
-        if self.server is not runtime and self.path.startswith('/assets/'):
-            base=Path(__file__).resolve().parent/'assets'
-            asset=(base/self.path[8:]).resolve()
-            if asset.is_relative_to(base) and asset.is_file() and asset.suffix in {'.woff2','.webp','.svg','.css','.js'}:
-                body=asset.read_bytes()
+        if self.server is not runtime and self.path.startswith("/assets/"):
+            base = Path(__file__).resolve().parent / "assets"
+            asset = (base / self.path[8:]).resolve()
+            if (
+                asset.is_relative_to(base)
+                and asset.is_file()
+                and asset.suffix in {".woff2", ".webp", ".svg", ".css", ".js"}
+            ):
+                body = asset.read_bytes()
                 self.send_response(200)
-                self.send_header('Content-Type',mimetypes.guess_type(asset)[0])
-                self.send_header('Content-Length',str(len(body)))
+                self.send_header("Content-Type", mimetypes.guess_type(asset)[0])
+                self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 return self.wfile.write(body)
-        if self.server is runtime or self.path!='/': return self.send({},404)
-        self.send(Path(__file__).with_name('index.html').read_bytes().replace(b'LOCAL MODE',b'AWS LAMBDA' if cloud else b'LOCAL MODE'),html=True)
+        if self.server is runtime or self.path != "/":
+            return self.send({}, 404)
+        self.send(
+            Path(__file__)
+            .with_name("index.html")
+            .read_bytes()
+            .replace(b"LOCAL MODE", b"AWS LAMBDA" if cloud else b"LOCAL MODE"),
+            html=True,
+        )
+
     def do_POST(self):
         try:
-            n=int(self.headers.get('Content-Length','0'))
+            n = int(self.headers.get("Content-Length", "0"))
             if self.server is not runtime:
-                host=self.headers.get('Host')
-                if host not in ('127.0.0.1:8080','localhost:8080') or self.headers.get('Origin','http://'+host)!='http://'+host:
-                    return self.send({},403)
-                if self.path in ('/extract/qr','/extract/image'):
-                    if not 0<n<=6000000 or self.headers.get_content_type() not in ('image/png','image/jpeg','image/webp'):
-                        return self.send({'error':'Choose a PNG, JPG or WebP up to 6 MB.'},400)
+                host = self.headers.get("Host")
+                if (
+                    host not in ("127.0.0.1:8080", "localhost:8080")
+                    or self.headers.get("Origin", "http://" + host) != "http://" + host
+                ):
+                    return self.send({}, 403)
+                if self.path in ("/extract/qr", "/extract/image"):
+                    if not 0 < n <= 6000000 or self.headers.get_content_type() not in (
+                        "image/png",
+                        "image/jpeg",
+                        "image/webp",
+                    ):
+                        return self.send(
+                            {"error": "Choose a PNG, JPG or WebP up to 6 MB."}, 400
+                        )
                     with slots:
-                        try: return self.send({'text':extract(self.rfile.read(n),self.path.split('/')[-1])})
-                        except ValueError as e: return self.send({'error':str(e)},400)
-                        except (OSError,subprocess.SubprocessError): return self.send({'error':'Local image reader unavailable. Try pasting the text.'},503)
-            if not 0<n<=60000 or (self.server is not runtime and self.headers.get_content_type()!='application/json'): raise ValueError
-            payload=self.rfile.read(n)
-            event=json.loads(payload)
+                        try:
+                            return self.send(
+                                {
+                                    "text": extract(
+                                        self.rfile.read(n), self.path.split("/")[-1]
+                                    )
+                                }
+                            )
+                        except ValueError as e:
+                            return self.send({"error": str(e)}, 400)
+                        except (OSError, subprocess.SubprocessError):
+                            return self.send(
+                                {
+                                    "error": "Local image reader unavailable. Try pasting the text."
+                                },
+                                503,
+                            )
+            if not 0 < n <= 60000 or (
+                self.server is not runtime
+                and self.headers.get_content_type() != "application/json"
+            ):
+                raise ValueError
+            payload = self.rfile.read(n)
+            event = json.loads(payload)
             if self.server is runtime:
-                if self.path!='/2015-03-31/functions/festishield/invocations': return self.send({},404)
-                return self.send(handler(event,None))
-            if self.path!='/scan' or self.headers.get('Host') not in ('127.0.0.1:8080','localhost:8080'): raise ValueError
-            if not isinstance(event,dict) or not isinstance(event.get('message'),str) or len(event['message'])>4000: raise ValueError
-            with slots,tempfile.TemporaryDirectory() as d:
-                outfile=d+'/result'
-                args=['aws','lambda','invoke','--function-name','festishield','--region','ap-south-1','--payload','fileb:///dev/stdin',outfile]
-                if not cloud: args+=['--no-sign-request','--endpoint-url',f'http://127.0.0.1:{runtime.server_port}']
-                subprocess.run(args,input=json.dumps({'message':event['message']}).encode(),capture_output=True,check=True,timeout=12,
-                    env={**os.environ,'AWS_MAX_ATTEMPTS':'1','AWS_PAGER':'','NO_PROXY':'127.0.0.1','AWS_CLI_AUTO_PROMPT':'off'})
-                result=json.loads(Path(outfile).read_bytes())
-                if 'level' not in result and 'error' not in result: raise OSError
-                print('AWS CLI  •  lambda invoke  • ', 'Mumbai' if cloud else 'local endpoint',' • ',result.get('level','Invalid input'),flush=True)
+                if self.path != "/2015-03-31/functions/festishield/invocations":
+                    return self.send({}, 404)
+                return self.send(handler(event, None))
+            if self.path != "/scan" or self.headers.get("Host") not in (
+                "127.0.0.1:8080",
+                "localhost:8080",
+            ):
+                raise ValueError
+            if (
+                not isinstance(event, dict)
+                or not isinstance(event.get("message"), str)
+                or len(event["message"]) > 4000
+            ):
+                raise ValueError
+            with slots, tempfile.TemporaryDirectory() as d:
+                outfile = d + "/result"
+                args = [
+                    "aws",
+                    "lambda",
+                    "invoke",
+                    "--function-name",
+                    "festishield",
+                    "--region",
+                    "ap-south-1",
+                    "--payload",
+                    "fileb:///dev/stdin",
+                    outfile,
+                ]
+                if not cloud:
+                    args += [
+                        "--no-sign-request",
+                        "--endpoint-url",
+                        f"http://127.0.0.1:{runtime.server_port}",
+                    ]
+                subprocess.run(
+                    args,
+                    input=json.dumps({"message": event["message"]}).encode(),
+                    capture_output=True,
+                    check=True,
+                    timeout=12,
+                    env={
+                        **os.environ,
+                        "AWS_MAX_ATTEMPTS": "1",
+                        "AWS_PAGER": "",
+                        "NO_PROXY": "127.0.0.1",
+                        "AWS_CLI_AUTO_PROMPT": "off",
+                    },
+                )
+                result = json.loads(Path(outfile).read_bytes())
+                if "level" not in result and "error" not in result:
+                    raise OSError
+                print(
+                    "AWS CLI  •  lambda invoke  • ",
+                    "Mumbai" if cloud else "local endpoint",
+                    " • ",
+                    result.get("level", "Invalid input"),
+                    flush=True,
+                )
                 self.send(result)
-        except (ValueError,RecursionError): self.send({'error':'Invalid input.'},400)
-        except (OSError,subprocess.SubprocessError): self.send({'error':'Scan unavailable. Check AWS CLI and the selected endpoint.'},503)
+        except (ValueError, RecursionError):
+            self.send({"error": "Invalid input."}, 400)
+        except (OSError, subprocess.SubprocessError):
+            self.send(
+                {"error": "Scan unavailable. Check AWS CLI and the selected endpoint."},
+                503,
+            )
 
-if __name__=='__main__':
-    runtime=None
+
+if __name__ == "__main__":
+    runtime = None
     if not cloud:
-        runtime=ThreadingHTTPServer(('127.0.0.1',0),Server)
-        threading.Thread(target=runtime.serve_forever,daemon=True).start()
-    print('http://127.0.0.1:8080',flush=True)
-    ThreadingHTTPServer(('127.0.0.1',8080),Server).serve_forever()
+        runtime = ThreadingHTTPServer(("127.0.0.1", 0), Server)
+        threading.Thread(target=runtime.serve_forever, daemon=True).start()
+    print("http://127.0.0.1:8080", flush=True)
+    ThreadingHTTPServer(("127.0.0.1", 8080), Server).serve_forever()

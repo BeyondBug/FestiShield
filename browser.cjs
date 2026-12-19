@@ -1,22 +1,122 @@
-const {chromium}=require('playwright-core')
-const assert=require('node:assert/strict')
-;(async()=>{
- const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium'})
- try{
- for(const width of [1366,390]){
- const page=await browser.newPage({viewport:{width,height:850}})
- await page.goto('http://127.0.0.1:8080/')
- await page.getByText('Parcel',{exact:true}).click()
- await page.locator('#check').click()
- await page.getByText('High risk',{exact:true}).waitFor({timeout:15000})
- assert(await page.locator('article').count()>=2)
- await page.locator('#clear').click()
- assert(await page.locator('#empty').isVisible())
- await page.getByText('Routine',{exact:true}).click()
- await page.locator('#check').click()
- await page.getByText('Few indicators',{exact:true}).waitFor({timeout:15000})
- assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
- await page.close()
- }
- }finally{await browser.close()}
-})()
+const { chromium } = require("playwright-core");
+const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
+const fs = require("node:fs");
+const temp = fs.mkdtempSync(require("node:os").tmpdir() + "/festi-");
+const capture = process.env.CAPTURE;
+(async () => {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
+  });
+  try {
+    for (const width of [1440, 390, 768, 320]) {
+      const ctx = await browser.newContext({
+        viewport: { width, height: 1000 },
+        permissions: ["clipboard-read", "clipboard-write"],
+      });
+      const page = await ctx.newPage();
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      page.on("request", (r) => {
+        if (
+          r.url().startsWith("http") &&
+          !r.url().startsWith("http://127.0.0.1:8080/")
+        )
+          errors.push(r.url());
+      });
+      await page.goto("http://127.0.0.1:8080/");
+      await page.evaluate(() => document.fonts.ready);
+      async function snap(name) {
+        assert(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+          name + " overflow " + width,
+        );
+        if (capture && width === 1440) {
+          await page.waitForTimeout(300);
+          await page.screenshot({ path: capture + "/" + name + ".png" });
+        }
+      }
+      await snap("home");
+      if (width === 390 && capture)
+        await page.screenshot({
+          path: capture + "/mobile.png",
+          fullPage: true,
+        });
+      const click = (sel) => page.locator(sel).click();
+      async function check(expected) {
+        await click("#check");
+        await page.locator("#report").waitFor({ timeout: 15000 });
+        assert.equal(await page.locator("#level").innerText(), expected);
+      }
+      for (let i of width === 1440 ? [0, 1, 2, 3, 4, 5] : [0, 5]) {
+        await page.locator("#examples button").nth(i).click();
+        await check(i === 5 ? "Few indicators" : "High risk");
+        await snap(
+          ["parcel", "voucher", "cashback", "charity", "sale", "routine"][i],
+        );
+        if (!i) {
+          await click("#copy");
+          await page.waitForFunction(
+            () => document.getElementById("feedback").textContent,
+          );
+          assert(
+            !(
+              await page.evaluate(() => navigator.clipboard.readText())
+            ).includes("parcel.example"),
+          );
+          await click("#family");
+          await page.locator("#postcard").waitFor();
+          await snap("family");
+          const [download] = await Promise.all([
+            page.waitForEvent("download"),
+            click("a[download]"),
+          ]);
+          assert(fs.statSync(await download.path()).size > 30000);
+          await click("#close");
+        }
+        await click("#again");
+        assert.equal(await page.locator("#msg").inputValue(), "");
+      }
+      for (const name of ["guide", "how", "help"]) {
+        await click("nav [data-dialog=" + name + "]");
+        await snap(name);
+        await page.keyboard.press("Escape");
+      }
+      if (width === 1440) {
+        execFileSync("qrencode", [
+          "-s",
+          "10",
+          "-o",
+          temp + "/qr.png",
+          "upi://pay?pa=demo@ybl&pn=Sample%20Shop&am=499&cu=INR",
+        ]);
+        execFileSync("python3", [
+          "-c",
+          `from PIL import Image,ImageDraw,ImageFont
+im=Image.new('RGB',(980,260),'white')
+ImageDraw.Draw(im).multiline_text((40,45),'Your Christmas parcel is held.\\nPay a fee immediately at\\nhttps://parcel.example',font=ImageFont.truetype('/usr/share/fonts/noto/NotoSans-Regular.ttf',42),fill='black')
+im.save('${temp}/image.png')`,
+        ]);
+        for (const mode of ["image", "qr"]) {
+          await click("[data-mode=" + mode + "]");
+          await page.setInputFiles("#file", temp + "/" + mode + ".png");
+          await page.locator("#msg").waitFor();
+          await snap(mode + "Input");
+          await check(mode === "qr" ? "Review carefully" : "High risk");
+          if (mode === "qr")
+            assert.match(await page.locator("#details").innerText(), /499 INR/);
+          await snap(mode + "Result");
+          await click("#again");
+        }
+      }
+      assert.deepEqual(errors, []);
+      await ctx.close();
+      console.log(width, "passed");
+    }
+  } finally {
+    await browser.close();
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+})();

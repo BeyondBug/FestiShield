@@ -1,61 +1,220 @@
-import re,unicodedata
+import re, unicodedata
 from urllib.parse import urlsplit, parse_qs
 from sms_model import sms_vote
 
-def scan(raw):
-    if not isinstance(raw,str) or len(raw)>4000 or not raw.strip():
-        raise ValueError
-    s = ''.join(c for c in unicodedata.normalize('NFKC',raw) if unicodedata.category(c)!='Cf').lower()
-    if not s.strip(): raise ValueError
-    hits=[]
-    def flag(pattern,title,why,points):
-        match=re.search(pattern,s)
-        if match:
-            hits.append(dict(title=title,why=why,quote=match[0][:45],points=points))
-    context,step=next(((name,tip) for p,name,tip in [
-        ('parcel|delivery|order will arrive|courier|package|डिलीवरी','Parcel delivery','Check tracking inside the store or courier app you already use.'),
-        ('donat|charity|relief|दान','Charity appeal','Look up the organisation independently and confirm its donation channel.'),
-        ('cashback|refund|upi|रिफंड','Digital payment','Check your bank app directly. Receiving money does not require a UPI PIN.'),
-        ('gift|prize|voucher|winner|इनाम','Gift or prize','Check rewards directly in the issuer’s official app.'),
-        ('sale|discount|offer|shopping','Shopping offer','Find the seller independently and compare the offer there.')
-    ] if re.search(p,s)),('General message','Confirm through a contact method you already trust.'))
-    warning=re.search(r'never (?:share|enter)|do not share|don.t share|कभी न',s)
-    if not warning or len(re.findall(r'\b(?:otp|pin|password|cvv)\b',s))>1 or re.search(r"but |instead|however|(?:send|enter|provide|reply|bhejo).{0,22}(?:otp|pin|password)",s):
-        flag(r'\b(?:otp|cvv|password|pin|passcode)\b|ओटीपी|पिन','Sensitive information','Keep login codes and payment credentials private.',6 if re.search('send|share|enter|provide|reply|verify|receive|claim|refund|भेज|बताओ|daalo|bhejo',s) else 3)
-    flag(r'(?<!://)\bpay\b|\bfee\b|\bcharge\b|advance|transfer|भुगतान|पैसे भेजें','Payment request','An unexpected payment can be a way to collect money or card details.',4 if context in ('Parcel delivery','Gift or prize') else 3)
-    flag(r'urgent\w*|immediately|last chance|expires?|within \d+|right now|तुरंत|abhi','Time pressure','Short deadlines can push you to act before checking.',2)
-    flag(r'\bwon\b|winner|claim|free gift|cashback|[89]\d%|इनाम|जीता','Reward bait','Unexpected rewards or extreme discounts deserve a second check.',2)
-    flag(r'\bqr\b|upi://|[\w.-]+@(?:ok\w+|ybl|paytm|ibl|axl|upi)\b','Direct payment route','Check the recipient separately before authorising any payment.',3)
-    flag(r'kyc|suspend\w*|blocked|verify your account|update address','Account pressure','Go directly to the provider to check for actual restrictions.',3)
-    flag(r'bit\.ly|tinyurl\.com|t\.co/|xn--|https?://[\d.]{7,}|https?://[^/\s]+@','Obscured destination','The visible address can hide where you would land.',3)
-    flag(r'https?://|www\.|\b[a-z0-9-]+\.(?:in|com|org|net|xyz|top|shop|example|invalid|ly)\b','External link','Links alone do not prove fraud. Avoid opening unverified destinations.',1)
-    flag(r'\.apk\b|install (?:this|our|the) app|screen shar(?:ing|e)|remote access','Device access','Do not install files or share your screen on request.',6)
-    flag(r'gift card (?:number|code|pin)|scratch (?:the )?card|send (?:a )?(?:photo|picture) of the code','Gift card code','Anyone who has a redemption code may spend the balance.',6)
-    flag(r'(?:claim|receive|get|collect|refund|cashback).{0,48}(?:scan|approve|upi pin)|(?:scan|approve).{0,48}(?:refund|receive|cashback|reward)','Payment disguised as a credit','Scanning a payment QR and entering your UPI PIN sends money. A credit does not require your PIN.',6)
-    flag(r'forward (?:this )?to \d+|share (?:this )?with \d+', 'Chain message', 'A sharing quota can spread an unverified offer to your contacts.',3)
-    if re.search(r'pay(?:ment)?|fee|charge',s) and context=='Parcel delivery' and re.search(r'http|\.[a-z]{2,}\b',s):
-        flag(r'parcel|courier|delivery|package','Unexpected delivery fee','A small payment can be used to collect card data. Verify the order first.',3)
-    payment=None
-    upi=re.search(r'upi://pay\?[^\s]+',raw,re.I)
-    if upi:
-        query=parse_qs(upi[0].split('?',1)[1])
-        payment={k:query.get(k,[''])[0][:100] for k in ('pa','pn','am','cu')}
-        if payment['pa']:
-            flag('upi://pay','Payment instruction','This QR starts a payment to the address shown. A name in a QR is not proof of identity.',0)
-    hosts=[]
-    for link in re.finditer(r'(?:https?://|www\.)[^\s<>]+',s):
-        try:
-            address=link[0].rstrip('.,!)')
-            host=urlsplit(address if '://' in address else '//'+address).hostname
-            if host and host not in hosts: hosts.append(host[:160])
-        except ValueError: pass
-    model=sms_vote(s)
-    if model=='Scam-like':
-        hits.append(dict(title='Spam-like wording',quote='SMS classifier',why='Similar language occurred in labelled spam texts. This is supporting evidence only.',points=2))
-    total=sum(h['points'] for h in hits)
-    return dict(level='High risk' if total>=6 else 'Review carefully' if total or model=='Limited vocabulary' else 'Few indicators',
-                context=context,step=step,model=model,hits=hits,payment=payment,hosts=hosts[:6])
 
-def handler(event,context):
-    try: return scan(event.get('message'))
-    except (ValueError,AttributeError): return {'error':'Enter 1–4,000 characters.'}
+def scan(raw):
+    if not isinstance(raw, str) or len(raw) > 4000 or not raw.strip():
+        raise ValueError
+    s = "".join(
+        c for c in unicodedata.normalize("NFKC", raw) if unicodedata.category(c) != "Cf"
+    ).lower()
+    if not s.strip():
+        raise ValueError
+    hits = []
+
+    def flag(pattern, title, why, points):
+        match = re.search(pattern, s)
+        if match:
+            hits.append(dict(title=title, why=why, quote=match[0][:45], points=points))
+
+    context, step = next(
+        (
+            (name, tip)
+            for p, name, tip in [
+                (
+                    "parcel|delivery|order will arrive|courier|package|डिलीवरी",
+                    "Parcel delivery",
+                    "Check tracking inside the store or courier app you already use.",
+                ),
+                (
+                    "donat|charity|relief|दान",
+                    "Charity appeal",
+                    "Look up the organisation independently and confirm its donation channel.",
+                ),
+                (
+                    "cashback|refund|upi|रिफंड",
+                    "Digital payment",
+                    "Check your bank app directly. Receiving money does not require a UPI PIN.",
+                ),
+                (
+                    "gift|prize|voucher|winner|इनाम",
+                    "Gift or prize",
+                    "Check rewards directly in the issuer’s official app.",
+                ),
+                (
+                    "sale|discount|offer|shopping",
+                    "Shopping offer",
+                    "Find the seller independently and compare the offer there.",
+                ),
+            ]
+            if re.search(p, s)
+        ),
+        ("General message", "Confirm through a contact method you already trust."),
+    )
+    warning = re.search(r"never (?:share|enter)|do not share|don.t share|कभी न", s)
+    if (
+        not warning
+        or len(re.findall(r"\b(?:otp|pin|password|cvv)\b", s)) > 1
+        or re.search(
+            r"but |instead|however|(?:send|enter|provide|reply|bhejo).{0,22}(?:otp|pin|password)",
+            s,
+        )
+    ):
+        flag(
+            r"\b(?:otp|cvv|password|pin|passcode)\b|ओटीपी|पिन",
+            "Sensitive information",
+            "Keep login codes and payment credentials private.",
+            6
+            if re.search(
+                "send|share|enter|provide|reply|verify|receive|claim|refund|भेज|बताओ|daalo|bhejo",
+                s,
+            )
+            else 3,
+        )
+    flag(
+        r"(?<!://)(?<!no )\bpay\b|\bfee\b|\bcharge\b|advance|transfer|भुगतान|पैसे भेजें",
+        "Payment request",
+        "An unexpected payment can be a way to collect money or card details.",
+        4 if context in ("Parcel delivery", "Gift or prize") else 3,
+    )
+    flag(
+        r"\burgent\w*|immediately|last chance|expires?|within \d+|right now|तुरंत|abhi",
+        "Time pressure",
+        "Short deadlines can push you to act before checking.",
+        2,
+    )
+    flag(
+        r"\bwon\b|winner|claim|free gift|cashback|[89]\d%|इनाम|जीता",
+        "Reward bait",
+        "Unexpected rewards or extreme discounts deserve a second check.",
+        2,
+    )
+    flag(
+        r"\bqr\b|upi://|[\w.-]+@(?:ok\w+|ybl|paytm|ibl|axl|upi)\b",
+        "Direct payment route",
+        "Check the recipient separately before authorising any payment.",
+        3,
+    )
+    flag(
+        r"kyc|suspend\w*|blocked|verify your account|update address",
+        "Account pressure",
+        "Go directly to the provider to check for actual restrictions.",
+        3,
+    )
+    flag(
+        r"bit\.ly|tinyurl\.com|t\.co/|xn--|https?://[\d.]{7,}|https?://[^/\s]+@",
+        "Obscured destination",
+        "The visible address can hide where you would land.",
+        3,
+    )
+    flag(
+        r"https?://|www\.|\b[a-z0-9-]+\.(?:in|com|org|net|xyz|top|shop|example|invalid|ly)\b",
+        "External link",
+        "Links alone do not prove fraud. Avoid opening unverified destinations.",
+        1,
+    )
+    flag(
+        r"\.apk\b|install (?:this|our|the) app|screen shar(?:ing|e)|remote access",
+        "Device access",
+        "Do not install files or share your screen on request.",
+        6,
+    )
+    flag(
+        r"gift card (?:number|code|pin)|scratch (?:the )?card|send (?:a )?(?:photo|picture) of the code",
+        "Gift card code",
+        "Anyone who has a redemption code may spend the balance.",
+        6,
+    )
+    flag(
+        r"(?:claim|receive|get|collect|refund|cashback).{0,48}(?:scan|approve|upi pin)|(?:scan|approve).{0,48}(?:refund|receive|cashback|reward)",
+        "Payment disguised as a credit",
+        "Scanning a payment QR and entering your UPI PIN sends money. A credit does not require your PIN.",
+        6,
+    )
+    flag(
+        r"forward (?:this )?to \d+|share (?:this )?with \d+",
+        "Chain message",
+        "A sharing quota can spread an unverified offer to your contacts.",
+        3,
+    )
+    if (
+        any(h["title"] == "Payment request" for h in hits)
+        and context == "Parcel delivery"
+        and re.search(r"http|\.[a-z]{2,}\b", s)
+    ):
+        flag(
+            r"parcel|courier|delivery|package",
+            "Unexpected delivery fee",
+            "A small payment can be used to collect card data. Verify the order first.",
+            3,
+        )
+    payment = None
+    upi = re.search(r"upi://pay\?[^\s]+", raw, re.I)
+    if upi:
+        query = parse_qs(upi[0].split("?", 1)[1], keep_blank_values=True)
+        if (
+            any(len(query.get(k, [])) > 1 for k in ("pa", "am", "pn", "cu"))
+            or not query.get("pa", [""])[0]
+        ):
+            flag(
+                "upi://pay",
+                "Ambiguous payment",
+                "This request has conflicting or missing details. Do not rely on it.",
+                6,
+            )
+            query = {}
+
+        def safe_field(value):
+            return "".join(c for c in value if unicodedata.category(c)[0] != "C")[:100]
+
+        payment = {
+            k: safe_field(query.get(k, [""])[0]) for k in ("pa", "pn", "am", "cu")
+        }
+        if payment["pa"]:
+            flag(
+                "upi://pay",
+                "Payment instruction",
+                "This QR starts a payment to the address shown. A name in a QR is not proof of identity.",
+                0,
+            )
+    hosts = []
+    for link in re.finditer(r"(?:https?://|www\.)[^\s<>]+", s):
+        try:
+            address = link[0].rstrip(".,!)")
+            host = urlsplit(address if "://" in address else "//" + address).hostname
+            if host and host not in hosts:
+                hosts.append(host[:160])
+        except ValueError:
+            pass
+    model = "Not applicable" if upi and upi[0] == raw.strip() else sms_vote(s)
+    if model == "Scam-like":
+        hits.append(
+            dict(
+                title="Spam-like wording",
+                quote="SMS classifier",
+                why="Similar language occurred in labelled spam texts. This is supporting evidence only.",
+                points=2,
+            )
+        )
+    total = sum(h["points"] for h in hits)
+    return dict(
+        level="High risk"
+        if total >= 6
+        else "Review carefully"
+        if total or model == "Limited vocabulary"
+        else "Few indicators",
+        context=context,
+        step=step,
+        model=model,
+        hits=hits,
+        payment=payment,
+        hosts=hosts[:6],
+    )
+
+
+def handler(event, context):
+    try:
+        return scan(event.get("message"))
+    except (ValueError, AttributeError):
+        return {"error": "Enter 1–4,000 characters."}

@@ -1,89 +1,214 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FestiShield · Message check</title>
-<style>
-*{box-sizing:border-box}body{margin:0;color:#eef6ff;background:#081626;font:16px/1.55 system-ui,sans-serif;min-height:100vh}
-main,header,footer{width:min(1080px,92%);margin:auto}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-header{padding:24px 0}.brand{font-weight:800;font-size:22px;letter-spacing:-1px;display:flex;align-items:center;gap:10px}
-a,.green,small{color:#83f1cb}small{font:600 12px monospace;letter-spacing:1.3px}
-.sky{position:absolute;inset:0 0 auto;z-index:-1;height:530px;background:radial-gradient(ellipse at 78% 28%,#22636a,transparent 43%),linear-gradient(#102443,#193957,#081626);overflow:hidden}
-.sky svg{width:100%;height:100%}.intro{padding:44px 0 37px}h1{font-size:clamp(36px,5vw,64px);line-height:1.09;letter-spacing:-.055em;margin:14px 0}
-p{margin:8px 0;color:#bccddd}.intro p{font-size:18px;color:#d6e7f3}
-.grid{display:grid;grid-template-columns:1.14fr 1fr;gap:20px;align-items:start}
-section,dialog{background:#10243a;border:1px solid #324a60;padding:27px;border-radius:22px;box-shadow:0 14px 36px #00102533;color:inherit}
-section{min-height:440px}h2{font-size:21px;letter-spacing:-.6px;margin:0}button,textarea{font:inherit;color:inherit}
-button{background:#1a344d;border:1px solid #3b556d;cursor:pointer;border-radius:10px;font-size:14px;padding:8px 12px;font-weight:550}
-button:hover{border-color:#83f1cb;background:#21425a}button:focus-visible,textarea:focus{outline:2px solid #83f1cb}
-textarea{resize:vertical;width:100%;margin:20px 0 0;background:#08192c;padding:16px;border:1px solid #435975;border-radius:14px;height:146px}
-textarea::placeholder{color:#95abc1}.tiny,footer,.plain{font-size:13px;color:#b6c7da}.plain{background:none;border:0;padding:4px}
-#examples{display:flex;gap:7px;flex-wrap:wrap;margin:13px 0 20px}#examples button{font-size:13px;padding:6px 10px}
-#check,#check:hover{background:#85f3cf;color:#052f30;border:0;width:100%;font-size:16px;font-weight:750;padding:14px}
-#check:disabled{opacity:.6}#empty{text-align:center;padding:38px 8px 0}#empty p{max-width:310px;margin:10px auto}
-h3{margin:12px 0 4px}#report article{padding:14px 0;border-bottom:1px solid #30455d;font-size:14px}
-article b{color:#ffce95}article p{margin:4px 0}#level{font-size:29px;margin-top:12px}#step{padding:14px;background:#143e46;border-radius:12px;color:#c6fff1;font-size:15px}
-footer{padding:26px 0 42px}dialog{width:min(490px,92%)}dialog::backdrop{background:#020e20cc}
-@media(max-width:790px){.grid{grid-template-columns:1fr}.intro{padding:24px 0}section{min-height:0;padding:19px}.sky svg{opacity:.35}header{padding:14px 0}.brand{font-size:19px}}
-</style></head><body>
-<div class="sky" aria-hidden="true"><svg viewBox="0 0 1440 530" preserveAspectRatio="xMidYMid slice">
-<defs><pattern id="stars" width="191" height="144" patternUnits="userSpaceOnUse"><g fill="#defbff" opacity=".58"><circle cx="27" cy="35" r="1.4"/><circle cx="115" cy="98" r="1"/><circle cx="163" cy="14" r="1.8"/><circle cx="84" cy="127" r=".8"/></g></pattern>
-<path id="fir" d="M0 0l-13 32h6l-14 25h10l-20 32h62L11 57h10L7 32h6Z"/></defs>
-<rect width="100%" height="100%" fill="url(#stars)"/><circle cx="1130" cy="170" r="55" fill="#d9fcf1"/>
-<path fill="#416981" d="M530 390L906 215l61 19 103-32 94 40 124-91 210 160v150Z"/>
-<path fill="#b4dadd" d="M1174 235l114-84 130 99-114-56-12 14-20-21Z"/>
-<path fill="#183853" d="M0 320L250 285 660 340 972 270 1025 291 1238 234 1440 305V500H0Z"/>
-<g id="trees" fill="#081626"></g><path fill="#081626" d="M0 357Q480 410 910 349T1440 329V530H0Z"/></svg></div>
-<header><div class="brand"><svg width="32" height="36" viewBox="0 0 32 36"><path fill="#83f1cb" d="M16 1L31 6V16Q30 28 16 35Q2 28 1 16V6Z"/><path d="M16 7v19M8 12l16 9M8 21l16-9" stroke="#0b2638" stroke-width="3"/></svg>FestiShield</div><button id="how">How it works</button></header>
-<main><div class="intro"><small>BEYONDBUG &nbsp; / &nbsp; WINTER HACKS</small><h1>Check before you click.</h1><p>Spot warning signs in festive offers, delivery texts and donation requests.</p></div>
-<div class="grid"><section><div class="row"><h2><label for="msg">Your message</label></h2><button class="plain" id="clear">Clear</button></div>
-<textarea maxlength="4000" id="msg" spellcheck="false" placeholder="Paste a suspicious SMS, WhatsApp message or email here…"></textarea>
-<div class="row tiny"><span>Remove personal details and codes first.</span><span id="count">0 / 4000</span></div>
-<div id="examples"></div><button id="check">Scan message &nbsp; →</button>
-<p class="tiny" id="mode">LOCAL MODE</p></section>
-<section id="result" aria-live="polite"><div class="row"><h2>Scan results</h2><small id="state">READY</small></div>
-<div id="empty"><svg width="142" height="142" viewBox="0 0 140 140" fill="none" stroke="#447882"><circle cx="70" cy="70" r="66" stroke-dasharray="3 7"/><circle cx="70" cy="70" r="54"/><circle cx="70" cy="70" r="42" fill="#15394a"/><g stroke="#83f1cb" stroke-width="3" stroke-linejoin="round"><path d="M43 53h54v34H43zM43 53l27 20 27-20"/><circle cx="92" cy="86" r="14" fill="#15394a"/><path d="M102 96l13 13"/></g></svg><h3>Waiting for a message</h3><p>Paste a message or try an example to see the risk, clues and next steps.</p></div>
-<div id="report" hidden><h3 id="level"></h3><p id="context"></p><div id="hits"></div><p id="step"></p><p class="tiny">A scan cannot verify the sender or guarantee safety.</p></div></section></div></main>
-<footer><span>Lost money in India? Call <a href="tel:1930">1930</a> immediately or visit <a href="https://cybercrime.gov.in/" rel="noreferrer">cybercrime.gov.in ↗</a></span><span>Built by BeyondBug</span></footer>
-<dialog id="info"><h2>How it works</h2><p>We check for requests to pay, reveal codes or rush a decision. A small Naive Bayes classifier compares English wording with 36 synthetic examples. A scam-like vote adds two points. Six points means high risk. Any other signal or too little known text prompts review.</p><p>Some Hindi phrases are covered by rules. The model can miss scams and misread genuine messages. We never open pasted links.</p><form method="dialog"><button>Got it</button></form></dialog>
-<script>
-const el=id=>document.getElementById(id),msg=el('msg'),check=el('check')
-for(let i=0;i<80;i++){
- const x=i*19,h=40+Math.abs(Math.sin(i*33))*81
- el('trees').insertAdjacentHTML('beforeend','<use href="#fir" transform="translate('+x+' '+(380-h-55*x/1440)+') scale('+h/80+')"/>')
-}
-el('mode').textContent=el('mode').textContent.startsWith('LOCAL')?'Local mode • Processed on this device via AWS CLI':'Cloud mode • Message sent to AWS Lambda in Mumbai'
-el('how').onclick=()=>el('info').showModal()
-let revision=0
-function reset(){
- revision++;el('count').textContent=msg.value.length+' / 4000';el('report').hidden=true;el('empty').hidden=false;el('state').textContent='READY'
-}
-msg.oninput=reset
-el('clear').onclick=()=>{msg.value='';reset();msg.focus()}
-for(const [label,s] of Object.entries({
-Parcel:'Your Christmas parcel is held. Pay ₹9 within 10 minutes at parcel.example',
-Voucher:'You won a New Year gift voucher! Send OTP to claim immediately.',
-Cashback:'Scan QR and enter UPI PIN to receive ₹500 cashback.',
-Charity:'Urgent winter relief donation! Transfer money to help@ybl immediately.',
-Sale:'Winter sale! 90% off, pay advance now at deals.example',
-Routine:'Your order will arrive tomorrow. Track it in the app.'})){
- const b=document.createElement('button');b.textContent=label;b.onclick=()=>{msg.value=s;reset()};el('examples').append(b)
-}
-check.onclick=async()=>{
- if(!msg.value.trim()){msg.focus();el('state').textContent='ENTER A MESSAGE';return}
- const id=revision;check.disabled=true;el('state').textContent='CHECKING…'
- try{
- const r=await(await fetch('/scan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:msg.value})})).json()
- if(id!==revision)return
- if(r.error){el('state').textContent=r.error;return}
- el('empty').hidden=true;el('report').hidden=false;el('state').textContent='COMPLETE'
- el('level').textContent=r.level;el('level').style.color=r.level==='High risk'?'#ff9f92':r.level==='Few indicators'?'#83f1cb':'#ffce95'
- el('context').textContent=r.context+' • Classifier: '+r.model
- el('hits').replaceChildren()
- for(const h of r.hits){
- const a=document.createElement('article'),b=document.createElement('b'),p=document.createElement('p')
- b.textContent=h.title+' · “'+h.quote+'”';p.textContent=h.why;a.append(b,p);el('hits').append(a)
- }
- el('step').textContent=r.step
- if(innerWidth<790)el('result').scrollIntoView({behavior:'smooth'})
- }catch{if(id===revision)el('state').textContent='Scan failed. Check the local server.'}finally{check.disabled=false}
-}
-</script></body></html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FestiShield — Check a message</title>
+    <link rel="stylesheet" href="/assets/style.css" />
+    <link rel="icon" href="/assets/icons/shield-check.svg" />
+    <script defer src="/assets/app.js"></script>
+  </head>
+  <body data-runtime="LOCAL MODE">
+    <header>
+      <div class="wrap bar">
+        <a class="brand" href="/" aria-label="FestiShield home"
+          ><span class="logo"><i data-i="shield-check"></i></span>FestiShield</a
+        >
+        <nav>
+          <button data-dialog="guide" title="Scam guide">
+            <i data-i="book-open"></i>Scam guide</button
+          ><button data-dialog="how" title="How it works">
+            <i data-i="circle-help"></i>How it works</button
+          ><button data-dialog="help" class="outline">
+            Get help<i data-i="arrow-up-right"></i>
+          </button>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="intro">
+        <div class="headline">
+          <div class="eyebrow">
+            <i data-i="snowflake"></i>Festive scam checker
+          </div>
+          <h1>Is this a scam<span>?</span></h1>
+          <p>
+            Check suspicious messages, screenshots and QR codes before you
+            click, pay or reply.
+          </p>
+        </div>
+        <img
+          src="/assets/fox.webp"
+          alt="A fox in a winter scarf carrying a letter through a snowy village"
+        />
+      </div>
+      <section class="card" id="composer" aria-label="Scam checker">
+        <div class="switch">
+          <div class="tabs">
+            <button id="text" data-mode="text" aria-pressed="true">
+              <i data-i="message-square-text"></i>Message
+            </button>
+            <button data-mode="image" aria-pressed="false">
+              <i data-i="image"></i>Screenshot
+            </button>
+            <button data-mode="qr" aria-pressed="false">
+              <i data-i="qr-code"></i>QR code
+            </button>
+          </div>
+          <span class="privacy"
+            ><i data-i="lock-keyhole"></i
+            ><span id="runtime">On this device</span></span
+          >
+        </div>
+        <div id="input">
+          <textarea
+            id="msg"
+            aria-label="Message to check"
+            spellcheck="false"
+            maxlength="4000"
+            placeholder="Paste a suspicious SMS, WhatsApp message or email here…"
+          ></textarea>
+          <div class="tools">
+            <button id="paste" class="subtle">
+              <i data-i="clipboard-paste"></i>Paste</button
+            ><button id="clear" hidden><i data-i="trash-2"></i>Clear</button
+            ><span id="count">0 / 4,000</span>
+          </div>
+        </div>
+        <div id="upload" hidden>
+          <input
+            type="file"
+            id="file"
+            hidden
+            accept="image/png,image/jpeg,image/webp"
+          /><button id="drop">
+            <i data-i="cloud-upload"></i
+            ><strong id="pick">Choose an image</strong
+            ><span>or drop it here · PNG, JPG or WebP up to 6 MB</span>
+          </button>
+        </div>
+        <div id="notice" role="status"></div>
+        <div class="actions">
+          <span class="muted"
+            ><i data-i="shield-check"></i
+            ><span id="hint"
+              >Remove personal details and codes before checking.</span
+            ></span
+          ><button class="primary" id="check">
+            <i data-i="scan-line"></i><span>Check for scams</span>
+          </button>
+        </div>
+      </section>
+      <section id="report" class="card" hidden aria-live="polite" tabindex="-1">
+        <div class="switch">
+          <button id="back"><i data-i="arrow-left"></i>Back to message</button
+          ><button id="again">New check<i data-i="arrow-right"></i></button>
+        </div>
+        <div class="resultGrid">
+          <div>
+            <div id="category" class="eyebrow"></div>
+            <h2 id="level"></h2>
+            <p id="step"></p>
+            <div id="details"></div>
+            <div class="row">
+              <button class="outline" id="family">
+                <i data-i="share-2"></i>Family card</button
+              ><button class="outline" id="copy">
+                <i data-i="copy"></i>Copy advice</button
+              ><button class="outline" id="listen">
+                <i data-i="volume-2"></i>Listen
+              </button>
+            </div>
+            <p class="fine" id="feedback" role="status"></p>
+            <button class="link" data-dialog="help">
+              Already paid or shared a code? <i data-i="arrow-up-right"></i>
+            </button>
+          </div>
+          <div>
+            <h3 id="reason">What we spotted</h3>
+            <div id="hits"></div>
+            <p class="fine" id="model"></p>
+          </div>
+        </div>
+      </section>
+      <section id="samples">
+        <h2>Try an example</h2>
+        <div id="examples"></div>
+      </section>
+      <div class="foot">
+        <span
+          ><i data-i="shield-check"></i>FestiShield can miss scams. Always
+          verify the sender.</span
+        ><button data-dialog="help">
+          Lost money? Get help <i data-i="arrow-up-right"></i>
+        </button>
+      </div>
+    </main>
+    <dialog id="modal" aria-labelledby="title">
+      <div class="row">
+        <h2 id="title"></h2>
+        <button id="close" aria-label="Close"><i data-i="x"></i></button>
+      </div>
+      <div id="content"></div>
+    </dialog>
+    <template id="how"
+      ><p>
+        We look for payment requests, urgency, unusual links and requests for
+        codes. A small machine learning model checks for wording common in spam.
+      </p>
+      <h3>What the results mean</h3>
+      <p>
+        <b>High risk</b> means strong warning signs. Stop and verify
+        independently. <b>Review carefully</b> means some clues or too little
+        familiar text. <b>Few indicators</b> is no guarantee of safety.
+      </p>
+      <details>
+        <summary>Model and limits</summary>
+        <p>
+          Our logistic regression model learned from 4,109 English SMS messages
+          in the UCI SMS Spam Collection. On 1,028 held-out messages, it
+          detected 109 of 124 spam texts and flagged 1 of 904 ordinary texts.
+          This measures spam detection on historical data. Today's scams may
+          look different.
+        </p>
+        <p>
+          A spam vote adds two points to the rules. Six points triggers high
+          risk. English works best. Some Hindi phrases are covered by rules. We
+          do not verify senders or visit links.
+        </p>
+      </details>
+      <h3>Where your data goes</h3>
+      <p id="privacyText"></p
+    ></template>
+    <template id="help"
+      ><p>If you’ve already sent money in India, act quickly.</p>
+      <h3>1. Contact your bank</h3>
+      <p>
+        Use the number in your banking app or on your card. Report the
+        transaction and ask to block the affected card or account.
+      </p>
+      <h3>2. Report the fraud</h3>
+      <p>
+        Call the national financial cyber fraud helpline. Save the transaction
+        ID, screenshots and sender details.
+      </p>
+      <div class="row">
+        <a class="primary" href="tel:1930"
+          ><i data-i="phone-call"></i>Call 1930</a
+        ><a
+          class="outline"
+          href="https://cybercrime.gov.in/"
+          target="_blank"
+          rel="noreferrer"
+          >Report online<i data-i="arrow-up-right"></i
+        ></a>
+      </div>
+      <h3>3. Secure your accounts</h3>
+      <p>
+        If you gave away a password or one-time code, contact the provider
+        through its official channel and change affected passwords from a
+        trusted device.
+      </p></template
+    >
+  </body>
+</html>
