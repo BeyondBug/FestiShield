@@ -221,6 +221,7 @@ class Server(BaseHTTPRequestHandler):
                 if (
                     "level" not in result
                     and "error" not in result
+                    and "health" not in result
                     and "entries" not in result
                 ):
                     raise OSError

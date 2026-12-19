@@ -56,5 +56,6 @@ if __name__ == "__main__":
             Path("/tmp/ready").touch()
             time.sleep(900)
         except Exception as err:
+            Path("/tmp/ready").unlink(missing_ok=True)
             print("Waiting for DynamoDB Local:", type(err).__name__, flush=True)
             time.sleep(3)

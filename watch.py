@@ -35,6 +35,15 @@ def watch_request(event, now=None):
     if os.environ.get("FESTI_LOCAL") != "1":
         return {"error": "Run the local AWS stack to use private watch."}
     action = event.get("watch")
+    if action == "health":
+        table = database().describe_table(TableName=TABLE)["Table"]
+        return {
+            "health": {
+                "table": table["TableStatus"],
+                "runtime": os.environ.get("AWS_EXECUTION_ENV", "Lambda Python"),
+                "retention": WATCH_SECONDS // 86400,
+            }
+        }
     scope = event.get("scope")
     fingerprint = event.get("fingerprint")
     if not isinstance(scope, str) or not re.fullmatch("[0-9a-f]{64}", scope):

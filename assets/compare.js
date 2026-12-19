@@ -129,6 +129,7 @@
     fields()[0].focus({ preventScroll: true });
   }
   function resetResults() {
+    window.privateWatch?.reset();
     summary = "";
     generation++;
     for (const name of ["caseVerdict", "findings", "shared", "singleItems"])
@@ -303,6 +304,7 @@
       out.push(label + " · " + item.level, item.step);
     }
     summary = out.join("\n");
+    window.privateWatch?.review(r.items, $("watchCase"));
     show($("caseResults"));
     $("caseResults").focus({ preventScroll: true });
   }

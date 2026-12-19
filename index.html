@@ -8,6 +8,7 @@
     <link rel="icon" href="/assets/emblem.svg" />
     <script defer src="/assets/app.js"></script>
     <script defer src="/assets/compare.js"></script>
+    <script defer src="/assets/watch.js"></script>
   </head>
   <body data-runtime="LOCAL MODE">
     <header>
@@ -133,6 +134,7 @@
                 <i data-i="link"></i>Compare with another item
               </button>
               <div id="links"></div>
+              <div id="watchSingle" class="watch" aria-live="polite"></div>
               <div class="row">
                 <button class="outline" id="family">
                   <i data-i="share-2"></i>Family card</button
@@ -200,6 +202,7 @@
             <div id="caseVerdict"></div>
             <div id="findings"></div>
             <div id="shared"></div>
+            <div id="watchCase" class="watch" aria-live="polite"></div>
             <h3>Inspect each item</h3>
             <div id="singleItems"></div>
             <div class="caseBar">
@@ -220,6 +223,16 @@
           <p>Choose a message to try it.</p>
           <div id="examples"></div>
         </section>
+      </div>
+      <div id="awsStrip" class="wrap" hidden>
+        <button id="systemView">
+          <i data-i="shield-check"></i><span>AWS local tools</span
+          ><span id="runtimeDetails">Lambda emulator · DynamoDB Local</span
+          ><i data-i="arrow-right"></i>
+        </button>
+        <button id="manageWatch">
+          <i data-i="lock-keyhole"></i>Private watch
+        </button>
       </div>
       <div class="foot wrap">
         <span

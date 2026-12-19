@@ -1190,3 +1190,79 @@ label[for="incident"] {
   text-decoration: line-through;
   color: #526581;
 }
+#awsStrip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+}
+#awsStrip button {
+  color: var(--blue);
+}
+#runtimeDetails {
+  font-weight: 450;
+  font-size: 14px;
+  color: var(--muted);
+}
+.watch:not(:empty) {
+  border: 1px solid var(--line);
+  background: #f6f9ff;
+  border-radius: 12px;
+  padding: 16px;
+  margin: 16px 0;
+}
+.watch.matched:not(:empty) {
+  background: #fff5e6;
+  border-color: #dea443;
+}
+.watch h3 {
+  font-size: 17px;
+}
+.watch p {
+  font-size: 14px;
+  color: #415571;
+  margin: 6px 0;
+}
+.watch div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.watch small {
+  display: block;
+  margin-top: 3px;
+  color: #765021;
+}
+.watch button {
+  white-space: nowrap;
+  padding: 7px 12px;
+}
+.healthStep {
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+}
+.healthStep h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 17px;
+  color: var(--blue);
+}
+@media (max-width: 780px) {
+  #runtimeDetails {
+    display: none;
+  }
+  #awsStrip {
+    font-size: 13px;
+  }
+}

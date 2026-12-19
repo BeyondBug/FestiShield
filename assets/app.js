@@ -137,6 +137,7 @@ $("paste").onclick = async () => {
   }
 };
 function back(clear = false) {
+  window.privateWatch?.reset();
   window.speechSynthesis?.cancel();
   $("report").hidden = true;
   $("composer").hidden = false;
@@ -194,7 +195,9 @@ document.querySelectorAll("[data-dialog]").forEach((b) => {
         "Images are read locally. " +
         (cloud
           ? "Checked text is sent to AWS Lambda in Mumbai."
-          : "Text is processed on this device through the AWS CLI and a local Lambda adapter.") +
+          : document.body.dataset.runtime === "AWS LOCAL"
+            ? "The AWS CLI invokes a local Lambda emulator. Only destinations you choose to remember are stored as keyed fingerprints in DynamoDB Local for seven days."
+            : "Text is processed on this device through the AWS CLI and a local Lambda adapter.") +
         " The app keeps no scan history.";
     iconize();
     $("modal").showModal();
@@ -352,6 +355,7 @@ function render(r) {
   reading = warning;
   $("feedback").textContent = "";
   $("listen").hidden = !window.speechSynthesis;
+  window.privateWatch?.review([r], $("watchSingle"));
   $("report").focus({ preventScroll: true });
   $("report").scrollIntoView({ block: "start" });
 }
