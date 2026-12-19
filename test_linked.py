@@ -29,6 +29,13 @@ class LinkedChecks(unittest.TestCase):
         self.assertEqual(len(r["findings"]), 2)
         self.assertEqual(compare([QR, "Rs 499.00 for supplies"])["findings"], [])
 
+    def test_written_prices_and_bank_handles(self):
+        for text in ["450 rupees at shop@hdfcbank", "450 रुपये shop@sbi"]:
+            findings = compare([text, QR])["findings"]
+            self.assertEqual([f["title"] for f in findings],
+                             ["Different amounts", "Different UPI recipients"])
+        self.assertFalse(compare(["499 rupees. Contact shop@sbi.example", QR])["findings"])
+
     def test_no_escalation_from_duplicates(self):
         self.assertEqual(
             compare(["Happy Christmas at home"] * 2)["level"], "Few indicators"

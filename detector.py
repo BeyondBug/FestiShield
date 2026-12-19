@@ -1,6 +1,7 @@
 import re, unicodedata
 from urllib.parse import urlsplit, parse_qs
 from sms_model import sms_vote
+from language_weights import language_score
 
 
 def instructions(text):
@@ -8,6 +9,10 @@ def instructions(text):
     secret = r"(?:(?:your |a |an )?(?:upi )?(?:otp|pin|password|passcode|cvv)\b)"
     negative = r"(?:never|do not|don.t|do not need to|don.t need to|do not ask you to|won.t ask you to)"
     for phrase in (
+        rf"\b{secret} (?:kabhi (?:bhi )?)?(?:kisi ko )?share (?:mat|nahi|na) (?:karo|karein|karna)\b",
+        r"(?:पिन|ओटीपी) (?:कभी )?साझा (?:न|मत) (?:करें|करना)",
+        r"\bscan (?:kabhi )?(?:mat|nahi|na) (?:karo|karein|karna)\b",
+        r"स्कैन (?:कभी )?(?:न|मत) (?:करें|करना)",
         rf"{negative} (?:give|tell|disclose|enter|share|send) (?:anyone |us |me )?{secret}",
         rf"{negative} (?:give (?:anyone )?remote access|install (?:this|our|the) app|send (?:a )?(?:photo|picture) of the code)",
         rf"{negative} scan (?:a |the )?qr(?: code)?",
@@ -25,20 +30,23 @@ def instructions(text):
 def credit_claim(text):
     """Look for an outstanding credit in prose, never in URI fields."""
     text = re.sub(r"(?:https?://|upi://|www\.)\S+", " ", text.lower())
+    # Periods in currency abbreviations and decimal amounts are not sentence breaks.
+    text = re.sub(r"\brs\.(?=\s*\d)|(?<=\d)\.(?=\d)", " ", text)
     text = re.sub(r"\b(?:no |without |non[- ]?)(?:cash ?back|refunds?)\b", " ", text)
     text = re.sub(
-        r"\b(?:refund|cash ?back)\b[^.!?;]{0,32}\b(?:credited|completed|received|processed|cancelled)\b",
+        r"\b(?:refund|cash ?back)\b[^.!?;।\n]{0,32}(?<!not )(?<!not yet )(?<!never )\b(?:credited|completed|received|processed|cancelled)\b",
         " ",
         text,
     )
-    for sentence in re.split(r"[.!?;\n]|\bbut\b", text):
+    text = re.sub(r"रिफ़?ंड (?:आ गया है|मिल गया है)", " ", text)
+    for sentence in re.split(r"[.!?;।\n]|\bbut\b", text):
         if re.search(
             r"(?:never|do not|don.t|no upi pin|not required|no need|not eligible|cannot)",
             sentence,
         ):
             continue
         if re.search(
-            r"\b(?:refund|cash ?back|receive money|paisa milega|paise milenge)\b|रिफंड|कैशबैक|पैसे मिलेंगे",
+            r"\b(?:refund|cash ?back|receive money|paisa (?:wapas )?milega|paise (?:wapas )?milenge)\b|रिफ़?ंड|कैशबैक|(?:पैसे|वापस) मिलेंगे",
             sentence,
         ):
             return True
@@ -77,7 +85,7 @@ def scan(raw):
                     "Look up the organisation independently and confirm its donation channel.",
                 ),
                 (
-                    "cashback|refund|upi|रिफंड|कैशबैक",
+                    "cashback|refund|upi|रिफ़?ंड|कैशबैक|पैसे प्राप्त|पैसे पाने|वापस मिलेंगे|paise paane|paisa wapas",
                     "Digital payment",
                     "Check your bank app directly. Receiving money does not require a UPI PIN.",
                 ),
@@ -97,6 +105,20 @@ def scan(raw):
         ("General message", "Confirm through a contact method you already trust."),
     )
     actionable = instructions(s)
+    flag(
+        r"(?:ওটিপি|পিন|পাসওয়ার্ড|otp|pin|password)\s*(?:টি\s*)?(?:দিন|বলুন|পাঠান|শেয়ার করুন|পাঠিয়ে দিন|pathan|din|bolun|share korun)(?![a-z]|\s+না)",
+        "Request for a private code",
+        "Keep one-time codes and payment PINs private, even if the sender claims to be support.",
+        6,
+        actionable,
+    )
+    flag(
+        r"(?:টাকা পেতে|রিফান্ড পেতে|ক্যাশব্যাক পেতে|taka pete).{0,40}(?:স্ক্যান করুন|scan korun|পিন দিন)(?!\s+না)",
+        "Payment disguised as a credit",
+        "Do not approve an outgoing payment to receive money.",
+        6,
+        actionable,
+    )
     flag(
         r"(?<!never )(?<!not )\b(?:send|share|enter|reply with) (?:your |the )?(?:verification |login |security |(?:six|6)[ -]digit )?code\b.{0,45}\b(?:refund|bank|account|cashback|verification)\b",
         "Verification code request",
@@ -180,7 +202,7 @@ def scan(raw):
         actionable,
     )
     flag(
-        r"(?:claim|receive|get|collect|refund|cashback).{0,48}(?:scan|approve|upi pin)|(?:scan|approve).{0,48}(?:refund|receive|cashback|reward)|(?:रिफंड|कैशबैक|पैसे पाने).{0,45}(?:स्कैन|पिन)(?! (?:न|मत))",
+        r"(?:claim|receive|get|collect|refund|cashback).{0,48}(?:scan|approve|upi pin)|(?:scan|approve).{0,48}(?:refund|receive|cashback|reward)|(?:रिफ़?ंड|कैशबैक|पैसे पाने|पैसे प्राप्त करने|paise paane).{0,45}(?:स्कैन|पिन|\bscan\b)(?! (?:न|मत))",
         "Payment disguised as a credit",
         "Scanning a payment QR and entering your UPI PIN sends money. A credit does not require your PIN.",
         6,
@@ -280,6 +302,37 @@ def scan(raw):
         except ValueError:
             pass
     model = "Not applicable" if upi and upi[0] == raw.strip() else sms_vote(s)
+    score = None if upi else language_score(s)
+    bengali = len(re.findall(r"[অ-হ]", prose)) >= 4
+    supported = score is not None and (bengali or len(re.findall("[a-z]", prose)) >= 10)
+    signs = {hit["title"] for hit in hits}
+    # A classifier vote alone cannot establish a scam. Require an action and
+    # a separate link or payment signal for the stronger warning.
+    action = re.search(
+        r"\b(?:click|verify|unlock|redeem|claim|login|update|confirm|register|apply|collect|visit|log in|activate|signin|reset|korun|koren)\b|ক্লিক|যাচাই|লগইন|আপডেট|নিশ্চিত|করুন|লিংকে|প্রবেশ",
+        prose,
+    )
+    linked_action = action and signs.intersection(
+        {"External link", "Payment request", "Direct payment route"}
+    )
+    intent = re.search(
+        r"\b(?:account|bank|wallet|card|bonus|reward|refund|prize|winner|won|suspended|blocked|password|login|verify|payment|parcel|delivery|fee|loan|cash|kyc|bkash|nagad|taka|otp|pin|gift|claim)\b"
+        r"|ব্যাংক|অ্যাকাউন্ট|একাউন্ট|কার্ড|ঋণ|বিকাশ|নগদ|টাকা|পুরস্কার|লটারি|পাসওয়ার্ড|বোনাস|লগইন|ওটিপি|যাচাই",
+        prose,
+    )
+    suspicious = supported and score >= (0.3 if signs or intent or bengali else 1.5)
+    if suspicious:
+        strong = bool(linked_action and intent and score >= 1.5)
+        hits.append(dict(
+            title="Suspicious request" if strong else "Possible phishing language",
+            quote=action[0] if strong else "Multilingual classifier",
+            why=(
+                "The message asks you to act through a link or payment route and resembles phishing texts. Open the official app independently."
+                if strong else
+                "The wording resembles multilingual phishing examples. Confirm the request through a contact you already know."
+            ),
+            points=5 if strong else 1,
+        ))
     if model == "Scam-like":
         hits.append(
             dict(
@@ -290,6 +343,10 @@ def scan(raw):
             )
         )
     total = sum(h["points"] for h in hits)
+    if model == "Limited vocabulary" and bengali and supported:
+        model = "Multilingual check"
+    if suspicious and model != "Scam-like":
+        model = "Possible phishing"
     return dict(
         level="High risk"
         if total >= 6

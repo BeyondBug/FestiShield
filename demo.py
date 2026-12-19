@@ -48,6 +48,11 @@ scenes = [
         "Here the code requests four hundred and ninety nine rupees. The displayed name is unverified. A payment request alone does not prove fraud.",
     ),
     (
+        "replacement",
+        "A replacement QR",
+        "Both codes say Winter Market. The second changes the recipient and raises the price from four hundred fifty to four thousand five hundred rupees.",
+    ),
+    (
         "refundCard",
         "Warn your family",
         "Save a card in English and Hindi to share with family. It leaves out the original link, message and payment details.",
@@ -63,9 +68,9 @@ scenes = [
         "Try six short decisions with your family. You get an explanation after every choice. No sign in, no score history, and no messages sent.",
     ),
     (
-        "how",
-        "Measure the limits",
-        "We trained a small classifier on historical text messages. It caught 109 of 124 spam texts in our test split. This measures spam, not modern fraud. Rules check for payment tricks separately.",
+        "bengali",
+        "Warnings in Bengali",
+        "We added a multilingual model. On 247 held out phishing texts, 102 got high risk, 136 needed review, and nine were missed. One promotion also got high risk.",
     ),
     (
         "aws",
