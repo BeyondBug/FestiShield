@@ -11,6 +11,8 @@ if aws_local and cloud:
     raise SystemExit("Select either local or cloud execution.")
 endpoint = None
 slots = threading.BoundedSemaphore(4)
+# One Runtime Interface Emulator process accepts one invocation at a time.
+invocations = threading.BoundedSemaphore(1) if aws_local else slots
 
 
 class Server(BaseHTTPRequestHandler):
@@ -168,7 +170,7 @@ class Server(BaseHTTPRequestHandler):
                 ):
                     raise ValueError
                 data = {"message": event["message"]}
-            with slots, tempfile.TemporaryDirectory() as d:
+            with invocations, tempfile.TemporaryDirectory() as d:
                 outfile = d + "/result"
                 args = [
                     "aws",
