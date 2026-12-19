@@ -1,6 +1,7 @@
 import re, unicodedata
 from urllib.parse import urlsplit, parse_qs
 from sms_model import sms_vote
+from language_weights import language_score
 
 
 def instructions(text):
@@ -104,6 +105,20 @@ def scan(raw):
         ("General message", "Confirm through a contact method you already trust."),
     )
     actionable = instructions(s)
+    flag(
+        r"(?:ওটিপি|পিন|পাসওয়ার্ড|otp|pin|password)\s*(?:টি\s*)?(?:দিন|বলুন|পাঠান|শেয়ার করুন|পাঠিয়ে দিন|pathan|din|bolun|share korun)(?![a-z]|\s+না)",
+        "Request for a private code",
+        "Keep one-time codes and payment PINs private, even if the sender claims to be support.",
+        6,
+        actionable,
+    )
+    flag(
+        r"(?:টাকা পেতে|রিফান্ড পেতে|ক্যাশব্যাক পেতে|taka pete).{0,40}(?:স্ক্যান করুন|scan korun|পিন দিন)(?!\s+না)",
+        "Payment disguised as a credit",
+        "Do not approve an outgoing payment to receive money.",
+        6,
+        actionable,
+    )
     flag(
         r"(?<!never )(?<!not )\b(?:send|share|enter|reply with) (?:your |the )?(?:verification |login |security |(?:six|6)[ -]digit )?code\b.{0,45}\b(?:refund|bank|account|cashback|verification)\b",
         "Verification code request",
@@ -287,6 +302,37 @@ def scan(raw):
         except ValueError:
             pass
     model = "Not applicable" if upi and upi[0] == raw.strip() else sms_vote(s)
+    score = None if upi else language_score(s)
+    bengali = len(re.findall(r"[অ-হ]", prose)) >= 4
+    supported = score is not None and (bengali or len(re.findall("[a-z]", prose)) >= 10)
+    signs = {hit["title"] for hit in hits}
+    # A classifier vote alone cannot establish a scam. Require an action and
+    # a separate link or payment signal for the stronger warning.
+    action = re.search(
+        r"\b(?:click|verify|unlock|redeem|claim|login|update|confirm|register|apply|collect|visit|log in|activate|signin|reset|korun|koren)\b|ক্লিক|যাচাই|লগইন|আপডেট|নিশ্চিত|করুন|লিংকে|প্রবেশ",
+        prose,
+    )
+    linked_action = action and signs.intersection(
+        {"External link", "Payment request", "Direct payment route"}
+    )
+    intent = re.search(
+        r"\b(?:account|bank|wallet|card|bonus|reward|refund|prize|winner|won|suspended|blocked|password|login|verify|payment|parcel|delivery|fee|loan|cash|kyc|bkash|nagad|taka|otp|pin|gift|claim)\b"
+        r"|ব্যাংক|অ্যাকাউন্ট|একাউন্ট|কার্ড|ঋণ|বিকাশ|নগদ|টাকা|পুরস্কার|লটারি|পাসওয়ার্ড|বোনাস|লগইন|ওটিপি|যাচাই",
+        prose,
+    )
+    suspicious = supported and score >= (0.3 if signs or intent or bengali else 1.5)
+    if suspicious:
+        strong = bool(linked_action and intent and score >= 1.5)
+        hits.append(dict(
+            title="Suspicious request" if strong else "Possible phishing language",
+            quote=action[0] if strong else "Multilingual classifier",
+            why=(
+                "The message asks you to act through a link or payment route and resembles phishing texts. Open the official app independently."
+                if strong else
+                "The wording resembles multilingual phishing examples. Confirm the request through a contact you already know."
+            ),
+            points=5 if strong else 1,
+        ))
     if model == "Scam-like":
         hits.append(
             dict(
@@ -297,6 +343,10 @@ def scan(raw):
             )
         )
     total = sum(h["points"] for h in hits)
+    if model == "Limited vocabulary" and bengali and supported:
+        model = "Multilingual check"
+    if suspicious and model != "Scam-like":
+        model = "Possible phishing"
     return dict(
         level="High risk"
         if total >= 6

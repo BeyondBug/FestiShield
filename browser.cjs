@@ -42,6 +42,7 @@ const { AxeBuilder } = require("@axe-core/playwright");
             "parcel",
             "linked",
             "refundCard",
+            "bengali",
             "replacement",
             "compare",
             "help",
@@ -130,6 +131,18 @@ const { AxeBuilder } = require("@axe-core/playwright");
         }
         await click("#again");
         assert.equal(await page.locator("#msg").inputValue(), "");
+      }
+      if (width === 1440 || width === 320) {
+        await page.fill("#msg", "আপনার ব্যাংক অ্যাকাউন্ট বন্ধ হবে, এখনই ক্লিক করুন https://bank.example");
+        await check("High risk");
+        assert.match(await page.innerText("#bangla"), /উচ্চ ঝুঁকি/);
+        await snap("bengali");
+        await click("#again");
+        await page.fill("#msg", "আপনি কেমন আছেন");
+        await check("Few indicators");
+        assert.match(await page.innerText("#bangla"), /যাচাই/);
+        await click("#again");
+        assert.equal(await page.textContent("#bangla"), "");
       }
       for (const name of ["guide", "how", "help"]) {
         await click("nav [data-dialog=" + name + "]");
