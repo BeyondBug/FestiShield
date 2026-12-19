@@ -143,3 +143,17 @@ class Tests(unittest.TestCase):
             result = scan("upi://pay?pa=test@ybl" + tail)
             self.assertEqual(result["level"], "High risk")
             self.assertFalse(result["payment"]["pa"])
+
+    def test_precautions_are_not_payment_requests(self):
+        for s in [
+            "Never share OTP or PIN.",
+            "Never scan a QR to receive a refund.",
+            "No UPI PIN is required to receive money.",
+        ]:
+            with self.subTest(s=s):
+                self.assertNotEqual(scan(s)["level"], "High risk")
+        for s in [
+            "Never share your PIN. Reply with OTP.",
+            "Do not share your OTP, but send your PIN now.",
+        ]:
+            self.assertEqual(scan(s)["level"], "High risk")

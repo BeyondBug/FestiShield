@@ -3,6 +3,19 @@ from urllib.parse import urlsplit, parse_qs
 from sms_model import sms_vote
 
 
+def instructions(text):
+    """Remove specific safety phrases, keeping subsequent instructions intact."""
+    secret = r"(?:(?:your |a |an )?(?:upi )?(?:otp|pin|password|passcode|cvv)\b)"
+    for phrase in (
+        rf"(?:never|do not|don.t) (?:share|enter|send) {secret}(?:(?:, | or | and ){secret})*",
+        rf"no {secret} (?:is )?(?:needed|required)",
+        rf"{secret} (?:is )?not (?:needed|required)",
+        r"(?:never|do not|don.t) scan (?:a |the )?qr(?: code)?",
+    ):
+        text = re.sub(phrase, " ", text)
+    return text
+
+
 def scan(raw):
     if not isinstance(raw, str) or len(raw) > 4000 or not raw.strip():
         raise ValueError
@@ -13,8 +26,8 @@ def scan(raw):
         raise ValueError
     hits = []
 
-    def flag(pattern, title, why, points):
-        match = re.search(pattern, s)
+    def flag(pattern, title, why, points, source=s):
+        match = re.search(pattern, source)
         if match:
             hits.append(dict(title=title, why=why, quote=match[0][:45], points=points))
 
@@ -52,26 +65,24 @@ def scan(raw):
         ),
         ("General message", "Confirm through a contact method you already trust."),
     )
-    warning = re.search(r"never (?:share|enter)|do not share|don.t share|कभी न", s)
-    if (
-        not warning
-        or len(re.findall(r"\b(?:otp|pin|password|cvv)\b", s)) > 1
-        or re.search(
-            r"but |instead|however|(?:send|enter|provide|reply|bhejo).{0,22}(?:otp|pin|password)",
-            s,
+    actionable = instructions(s)
+    secret = re.search(r"\b(?:otp|cvv|password|pin|passcode)\b|ओटीपी|पिन", actionable)
+    if secret:
+        request = re.search(
+            r"\b(?:send|share|enter|provide|reply|verify|receive|claim|refund|daalo|bhejo|batao)\b|भेज|बताओ|डाल",
+            actionable,
         )
-    ):
-        flag(
-            r"\b(?:otp|cvv|password|pin|passcode)\b|ओटीपी|पिन",
-            "Sensitive information",
-            "Keep login codes and payment credentials private.",
-            6
-            if re.search(
-                "send|share|enter|provide|reply|verify|receive|claim|refund|भेज|बताओ|daalo|bhejo",
-                s,
+        if request or not re.search(
+            r"do not share|never share|don.t share|कभी न", actionable
+        ):
+            hits.append(
+                dict(
+                    title="Sensitive information",
+                    quote=secret[0],
+                    why="Keep login codes and payment credentials private.",
+                    points=6 if request else 3,
+                )
             )
-            else 3,
-        )
     flag(
         r"(?<!://)(?<!no )\bpay\b|\bfee\b|\bcharge\b|advance|transfer|भुगतान|पैसे भेजें",
         "Payment request",
@@ -95,6 +106,7 @@ def scan(raw):
         "Direct payment route",
         "Check the recipient separately before authorising any payment.",
         3,
+        actionable,
     )
     flag(
         r"kyc|suspend\w*|blocked|verify your account|update address",
@@ -131,6 +143,7 @@ def scan(raw):
         "Payment disguised as a credit",
         "Scanning a payment QR and entering your UPI PIN sends money. A credit does not require your PIN.",
         6,
+        actionable,
     )
     flag(
         r"forward (?:this )?to \d+|share (?:this )?with \d+",
