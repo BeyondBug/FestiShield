@@ -10,6 +10,19 @@ slots = threading.BoundedSemaphore(4)
 
 
 class Server(BaseHTTPRequestHandler):
+    timeout = 15
+
+    def end_headers(self):
+        for name, value in {
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "no-referrer",
+            "X-Frame-Options": "DENY",
+            "Cross-Origin-Resource-Policy": "same-origin",
+            "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+        }.items():
+            self.send_header(name, value)
+        super().end_headers()
+
     def log_message(self, *args):
         pass
 
@@ -24,12 +37,14 @@ class Server(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header(
             "Content-Security-Policy",
-            "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+            "default-src 'self'; style-src 'self'; object-src 'none'; form-action 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'",
         )
         self.end_headers()
         self.wfile.write(body)
 
     def do_GET(self):
+        if self.headers.get("Host") not in ("127.0.0.1:8080", "localhost:8080"):
+            return self.send({}, 403)
         if self.server is not runtime and self.path.startswith("/assets/"):
             base = Path(__file__).resolve().parent / "assets"
             asset = (base / self.path[8:]).resolve()
@@ -56,6 +71,11 @@ class Server(BaseHTTPRequestHandler):
 
     def do_POST(self):
         try:
+            if (
+                self.headers.get("Transfer-Encoding")
+                or len(self.headers.get_all("Content-Length", [])) != 1
+            ):
+                raise ValueError
             n = int(self.headers.get("Content-Length", "0"))
             if self.server is not runtime:
                 host = self.headers.get("Host")
@@ -133,6 +153,19 @@ class Server(BaseHTTPRequestHandler):
                         "--endpoint-url",
                         f"http://127.0.0.1:{runtime.server_port}",
                     ]
+                # Local mode uses no profile, user CLI history or credential helpers.
+                env = (
+                    os.environ.copy()
+                    if cloud
+                    else {
+                        "PATH": os.environ["PATH"],
+                        "HOME": d,
+                        "AWS_EC2_METADATA_DISABLED": "true",
+                        "AWS_CONFIG_FILE": os.devnull,
+                        "AWS_SHARED_CREDENTIALS_FILE": os.devnull,
+                        "LANG": "C.UTF-8",
+                    }
+                )
                 subprocess.run(
                     args,
                     input=json.dumps({"message": event["message"]}).encode(),
@@ -140,7 +173,7 @@ class Server(BaseHTTPRequestHandler):
                     check=True,
                     timeout=12,
                     env={
-                        **os.environ,
+                        **env,
                         "AWS_MAX_ATTEMPTS": "1",
                         "AWS_PAGER": "",
                         "NO_PROXY": "127.0.0.1",
@@ -150,13 +183,6 @@ class Server(BaseHTTPRequestHandler):
                 result = json.loads(Path(outfile).read_bytes())
                 if "level" not in result and "error" not in result:
                     raise OSError
-                print(
-                    "AWS CLI  •  lambda invoke  • ",
-                    "Mumbai" if cloud else "local endpoint",
-                    " • ",
-                    result.get("level", "Invalid input"),
-                    flush=True,
-                )
                 self.send(result)
         except (ValueError, RecursionError):
             self.send({"error": "Invalid input."}, 400)
