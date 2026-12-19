@@ -58,6 +58,21 @@ def compare(messages):
             credits + payments,
             2,
         )
+    changes = {}
+    requests = [items[i - 1]["payment"] for i in payments]
+    if len(requests) > 1:
+        recipients = {q["pa"].casefold() for q in requests}
+        prices = {Decimal(q["am"]) if q["am"] else None for q in requests}
+        if len(recipients) > 1 or len(prices) > 1:
+            changes = dict(pa=len(recipients) > 1, am=len(prices) > 1)
+            both = changes["pa"] and changes["am"]
+            note(
+                "Recipient and amount differ" if both else
+                "Payment recipients differ" if changes["pa"] else "Payment amounts differ",
+                "If these requests are for the same purchase, pause. Confirm the amount and bank-verified recipient in your payment app. A label in a QR code cannot verify the seller.",
+                payments,
+                2 if both and len(prices - {None}) > 1 else 1,
+            )
     for p in payments:
         payment = items[p - 1]["payment"]
         if payment["am"]:
@@ -110,4 +125,5 @@ def compare(messages):
         findings=findings,
         groups=groups[:10],
         flow=flow,
+        changes=changes,
     )
