@@ -1,0 +1,144 @@
+{
+  "Banglish": {
+    "normal_after": {
+      "Few indicators": 62,
+      "Review carefully": 1
+    },
+    "normal_before": {
+      "Few indicators": 62,
+      "Review carefully": 1
+    },
+    "promo_after": {
+      "Few indicators": 27,
+      "Review carefully": 16
+    },
+    "promo_before": {
+      "Few indicators": 27,
+      "Review carefully": 16
+    },
+    "smish_after": {
+      "Few indicators": 5,
+      "High risk": 28,
+      "Review carefully": 34
+    },
+    "smish_before": {
+      "Few indicators": 24,
+      "High risk": 8,
+      "Review carefully": 35
+    }
+  },
+  "Bengali": {
+    "normal_after": {
+      "Few indicators": 59,
+      "Review carefully": 1
+    },
+    "normal_before": {
+      "Review carefully": 60
+    },
+    "promo_after": {
+      "Few indicators": 32,
+      "Review carefully": 10
+    },
+    "promo_before": {
+      "Few indicators": 16,
+      "Review carefully": 26
+    },
+    "smish_after": {
+      "Few indicators": 1,
+      "High risk": 19,
+      "Review carefully": 38
+    },
+    "smish_before": {
+      "Few indicators": 10,
+      "High risk": 2,
+      "Review carefully": 46
+    }
+  },
+  "CodeMix": {
+    "normal_after": {
+      "Few indicators": 52,
+      "Review carefully": 4
+    },
+    "normal_before": {
+      "Few indicators": 41,
+      "Review carefully": 15
+    },
+    "promo_after": {
+      "Few indicators": 15,
+      "High risk": 1,
+      "Review carefully": 15
+    },
+    "promo_before": {
+      "Few indicators": 15,
+      "High risk": 1,
+      "Review carefully": 15
+    },
+    "smish_after": {
+      "High risk": 32,
+      "Review carefully": 27
+    },
+    "smish_before": {
+      "Few indicators": 11,
+      "High risk": 8,
+      "Review carefully": 40
+    }
+  },
+  "English": {
+    "normal_after": {
+      "Few indicators": 53,
+      "Review carefully": 6
+    },
+    "normal_before": {
+      "Few indicators": 54,
+      "Review carefully": 5
+    },
+    "promo_after": {
+      "Few indicators": 21,
+      "Review carefully": 20
+    },
+    "promo_before": {
+      "Few indicators": 21,
+      "Review carefully": 20
+    },
+    "smish_after": {
+      "Few indicators": 3,
+      "High risk": 23,
+      "Review carefully": 37
+    },
+    "smish_before": {
+      "Few indicators": 12,
+      "High risk": 4,
+      "Review carefully": 47
+    }
+  },
+  "all": {
+    "normal_after": {
+      "Few indicators": 226,
+      "Review carefully": 12
+    },
+    "normal_before": {
+      "Few indicators": 157,
+      "Review carefully": 81
+    },
+    "promo_after": {
+      "Few indicators": 95,
+      "High risk": 1,
+      "Review carefully": 61
+    },
+    "promo_before": {
+      "Few indicators": 79,
+      "High risk": 1,
+      "Review carefully": 77
+    },
+    "smish_after": {
+      "Few indicators": 9,
+      "High risk": 102,
+      "Review carefully": 136
+    },
+    "smish_before": {
+      "Few indicators": 57,
+      "High risk": 22,
+      "Review carefully": 168
+    }
+  }
+}

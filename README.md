@@ -2,7 +2,7 @@
 
 [Watch the narrated demo](docs/FestiShield.mp4) · [Mobile view](docs/mobile.webp) · [Submission checklist](SUBMISSION.md)
 
-[External SMS evaluation and limitations](docs/BENCHMARK.md) · 30,778 messages after filtering
+[Multilingual results on 642 held-out messages](docs/MULTILINGUAL.md) · [Previous external benchmark](docs/BENCHMARK.md)
 
 **The message promises you ₹499. The QR asks you to send ₹499.** FestiShield compares related messages, screenshots and UPI requests to show which way money would move. It also checks individual messages and helps families share advice without forwarding the original content.
 
@@ -99,6 +99,10 @@ Choose **Check related messages → A winter refund → Compare items**. The off
 
 ## Model evidence
 
+The second classifier uses Bengali, Banglish, English and mixed-language messages. [Training, source credit, validation and known misses](docs/MULTILINGUAL.md) cover the 4,703 training examples and 642 separately evaluated messages. No model server is needed. Try pasting **আপনার ব্যাংক অ্যাকাউন্ট বন্ধ হবে, এখনই ক্লিক করুন https://bank.example** to see the Bengali warning and compare it with **আপনি কেমন আছেন**.
+
+### Original English spam model
+
 We adapted the [UCI SMS Spam Collection](https://doi.org/10.24432/C5CC84) by T. Almeida and J. Hidalgo (2011), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes include normalizing numbers and whitespace, deduplicating normalized messages, a stratified 80/20 split with seed 42, feature hashing and training logistic regression. The derived weights in sms_model.py are distributed under CC BY 4.0. No corpus texts are bundled.
 
 The model hashes words and character trigrams into 16,384 features. Quantized signed-byte weights keep inference small enough for an inline CloudFormation Lambda and require only the Python standard library. We trained on 4,109 texts. Results on 1,028 held-out texts using the quantized classifier are in [metrics.json](metrics.json).
@@ -116,7 +120,7 @@ To reproduce, install requirements-train.txt in a separate environment and run p
 
 Run `python evaluate.py` to check 44 synthetic situations across 36 single messages and eight comparisons. The [original cases](scenarios.json) were committed at 58666d9 before adjusting the rules. The baseline missed five of 21 expected high warnings and raised ten extra high warnings on the other 23 cases. The revised handler matches all 44 expectations in both the package and the local AWS runtime. The test combines Review carefully and Few indicators into one group. These cases guided tuning and cannot estimate real-world accuracy.
 
-Run python -m unittest -v for 33 checks including an in-memory HTTP test, a real AWS CLI packaging run and execution of the extracted handler. For browser checks, leave the local server running. Use Node 22.12+, Chromium, qrencode, and a system installation of Noto Sans Regular. Set CHROMIUM if the executable is outside /usr/bin/chromium.
+Run python -m unittest -v for 38 checks including an in-memory HTTP test, a real AWS CLI packaging run and execution of the extracted handler. For browser checks, leave the local server running. Use Node 22.12+, Chromium, qrencode, and a system installation of Noto Sans Regular. Set CHROMIUM if the executable is outside /usr/bin/chromium.
 
 ```sh
 npm ci
@@ -124,7 +128,7 @@ docker compose exec -T retention python - < verify_local.py
 REQUIRE_AWS_LOCAL=1 CAPTURE=captures npm test
 ```
 
-Playwright checks 320, 390, 768 and 1440 pixel layouts, download and clipboard behavior, sample results, dialogs, screenshot extraction and a generated UPI QR. Axe checks nine desktop views including the local health panel and repeated destination. The Docker integration test checks actual conditional writes, browser isolation, schema, expiration, removal and cleanup. Automated checks do not replace user testing.
+Playwright checks 320, 390, 768 and 1440 pixel layouts, download and clipboard behavior, sample results, dialogs, screenshot extraction and a generated UPI QR. Axe checks ten desktop views including the local health panel and repeated destination. The Docker integration test checks actual conditional writes, browser isolation, schema, expiration, removal and cleanup. Automated checks do not replace user testing.
 
 For the narrated demo install Piper TTS 1.9.2 and FFmpeg with libx264, place [LJ Speech medium](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium) and its adjacent .onnx.json configuration together, then run `node record.cjs captures` to capture the refund interaction followed by python demo.py captures /path/to/en_US-ljspeech-medium.onnx. The walkthrough combines browser captures, local AWS tooling output and synthesized narration.
 
