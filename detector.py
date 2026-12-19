@@ -266,6 +266,13 @@ def scan(raw):
 
 
 def handler(event, context):
+    if isinstance(event, dict) and "watch" in event:
+        from watch import watch_request
+
+        try:
+            return watch_request(event)
+        except Exception:
+            return {"error": "Watch unavailable. Scanning still works."}
     try:
         if "messages" in event:
             from linked import compare
