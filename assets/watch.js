@@ -61,7 +61,7 @@
     }
     return [...unique.entries()];
   }
-  async function review(items, container) {
+  async function review(items, container, justSaved = false) {
     const id = ++revision;
     current = { items, container };
     const labels = monitor(items);
@@ -84,9 +84,11 @@
       container.classList.toggle("matched", seen);
       const title = node(
         "h3",
-        seen
-          ? "You’ve seen this destination before"
-          : "Remember this destination?",
+        justSaved
+          ? "Saved to private watch"
+          : seen
+            ? "You’ve seen this destination before"
+            : "Remember this destination?",
       );
       status.textContent = seen
         ? "Saved in this browser. Check the sender independently. A match alone does not prove fraud."
@@ -115,7 +117,7 @@
           button.disabled = true;
           try {
             await operation(match ? "forget" : "save", tag);
-            if (id === revision) await review(items, container);
+            if (id === revision) await review(items, container, !match);
           } catch (e) {
             status.textContent = e.message;
             button.disabled = false;

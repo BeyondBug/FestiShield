@@ -176,3 +176,8 @@ class Tests(unittest.TestCase):
             "रिफंड पाने के लिए क्यूआर स्कैन न करें",
         ]:
             self.assertNotEqual(scan(s)["level"], "High risk")
+
+    def test_host_does_not_choose_advice(self):
+        result = scan("Winter sale at https://parcel.example/gift")
+        self.assertEqual(result["context"], "Shopping offer")
+        self.assertEqual(result["hosts"], ["parcel.example"])

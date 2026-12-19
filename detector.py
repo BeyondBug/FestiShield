@@ -31,6 +31,8 @@ def scan(raw):
         if match:
             hits.append(dict(title=title, why=why, quote=match[0][:45], points=points))
 
+    # The path or domain can name an unrelated category.
+    prose = re.sub(r"(?:https?://|www\.)\S+", " ", s)
     context, step = next(
         (
             (name, tip)
@@ -61,7 +63,7 @@ def scan(raw):
                     "Find the seller independently and compare the offer there.",
                 ),
             ]
-            if re.search(p, s)
+            if re.search(p, prose)
         ),
         ("General message", "Confirm through a contact method you already trust."),
     )
