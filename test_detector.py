@@ -159,3 +159,20 @@ class Tests(unittest.TestCase):
             "Do not share your OTP, but send your PIN now.",
         ]:
             self.assertEqual(scan(s)["level"], "High risk")
+
+    def test_seasonal_language(self):
+        for s in [
+            "रिफंड पाने के लिए क्यूआर कोड स्कैन करें",
+            "Pay Rs 3 to collect your parcel now",
+            "Send code to process refund",
+            "अपना पार्सल रुका है। अभी ₹5 का भुगतान करें",
+            "Cashback ke liye QR scan karo",
+        ]:
+            with self.subTest(s=s):
+                self.assertEqual(scan(s)["level"], "High risk")
+        for s in [
+            "Christmas sale ends at midnight. 90% off in store.",
+            "Never share your verification code for a bank refund.",
+            "रिफंड पाने के लिए क्यूआर स्कैन न करें",
+        ]:
+            self.assertNotEqual(scan(s)["level"], "High risk")

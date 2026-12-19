@@ -36,7 +36,7 @@ def scan(raw):
             (name, tip)
             for p, name, tip in [
                 (
-                    "parcel|delivery|order will arrive|courier|package|डिलीवरी",
+                    "parcel|delivery|order will arrive|courier|package|डिलीवरी|पार्सल",
                     "Parcel delivery",
                     "Check tracking inside the store or courier app you already use.",
                 ),
@@ -46,7 +46,7 @@ def scan(raw):
                     "Look up the organisation independently and confirm its donation channel.",
                 ),
                 (
-                    "cashback|refund|upi|रिफंड",
+                    "cashback|refund|upi|रिफंड|कैशबैक",
                     "Digital payment",
                     "Check your bank app directly. Receiving money does not require a UPI PIN.",
                 ),
@@ -66,6 +66,13 @@ def scan(raw):
         ("General message", "Confirm through a contact method you already trust."),
     )
     actionable = instructions(s)
+    flag(
+        r"(?<!never )(?<!not )\b(?:send|share|enter|reply with) (?:your |the )?(?:verification |login |security )?code\b.{0,45}\b(?:refund|bank|account|cashback|verification)\b",
+        "Verification code request",
+        "Only use a verification code for an action you started. Do not send it to a caller or message sender.",
+        6,
+        actionable,
+    )
     secret = re.search(r"\b(?:otp|cvv|password|pin|passcode)\b|ओटीपी|पिन", actionable)
     if secret:
         request = re.search(
@@ -90,7 +97,7 @@ def scan(raw):
         4 if context in ("Parcel delivery", "Gift or prize") else 3,
     )
     flag(
-        r"\burgent\w*|immediately|last chance|expires?|within \d+|right now|तुरंत|abhi",
+        r"\burgent\w*|immediately|last chance|expires?|within \d+|right now|तुरंत|अभी|abhi",
         "Time pressure",
         "Short deadlines can push you to act before checking.",
         2,
@@ -102,7 +109,7 @@ def scan(raw):
         2,
     )
     flag(
-        r"\bqr\b|upi://|[\w.-]+@(?:ok\w+|ybl|paytm|ibl|axl|upi)\b",
+        r"\bqr\b|क्यूआर|upi://|[\w.-]+@(?:ok\w+|ybl|paytm|ibl|axl|upi)\b",
         "Direct payment route",
         "Check the recipient separately before authorising any payment.",
         3,
@@ -139,7 +146,7 @@ def scan(raw):
         6,
     )
     flag(
-        r"(?:claim|receive|get|collect|refund|cashback).{0,48}(?:scan|approve|upi pin)|(?:scan|approve).{0,48}(?:refund|receive|cashback|reward)",
+        r"(?:claim|receive|get|collect|refund|cashback).{0,48}(?:scan|approve|upi pin)|(?:scan|approve).{0,48}(?:refund|receive|cashback|reward)|(?:रिफंड|कैशबैक|पैसे पाने).{0,45}(?:स्कैन|पिन)(?! (?:न|मत))",
         "Payment disguised as a credit",
         "Scanning a payment QR and entering your UPI PIN sends money. A credit does not require your PIN.",
         6,
@@ -154,10 +161,12 @@ def scan(raw):
     if (
         any(h["title"] == "Payment request" for h in hits)
         and context == "Parcel delivery"
-        and re.search(r"http|\.[a-z]{2,}\b", s)
+        and re.search(
+            r"http|\.[a-z]{2,}\b|\b(?:release|collect|redeliver)\b|पार्सल रुका", s
+        )
     ):
         flag(
-            r"parcel|courier|delivery|package",
+            r"parcel|courier|delivery|package|डिलीवरी|पार्सल",
             "Unexpected delivery fee",
             "A small payment can be used to collect card data. Verify the order first.",
             3,
