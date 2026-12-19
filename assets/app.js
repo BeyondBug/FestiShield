@@ -132,7 +132,12 @@ function loadExample(key) {
 }
 Object.keys(examples).forEach((key, i) => {
   const b = node("button", "");
-  withIcon(b, icons[i], labels[i]);
+  const detail=node("span",labels[i]);
+  detail.append(node("small",examples[key]));
+  withIcon(b, icons[i], detail);
+  const next=node("i","");
+  next.dataset.i="chevron-down";
+  b.append(next);
   b.onclick = () => loadExample(key);
   $("examples").append(b);
 });
@@ -372,16 +377,16 @@ $("family").onclick = async () => {
     document.fonts.load("550 70px Fraunces"),
     document.querySelector(".intro img").decode(),
   ]);
-  c.fillStyle = "#fef9ef";
+  c.fillStyle = "#f5f8ff";
   c.fillRect(0, 0, 1080, 1080);
-  c.drawImage(document.querySelector(".intro img"), 430, 15, 610, 204);
-  c.fillStyle = "#103f37";
+  c.drawImage(document.querySelector(".intro img"), 0, 0, 1080, 220);
+  c.fillStyle = "#10284b";
   c.font = "650 55px Fraunces";
   c.fillText("FestiShield", 64, 125);
   c.fillStyle = level === "High risk" ? "#a33a20" : "#105849";
   c.font = "550 70px Fraunces";
   c.fillText(level, 64, 316);
-  c.fillStyle = "#103f37";
+  c.fillStyle = "#10284b";
   function paragraph(text, font, y) {
     c.font = font;
     let line = "";
@@ -397,7 +402,7 @@ $("family").onclick = async () => {
   }
   paragraph($("step").textContent, "500 42px DM", 403);
   paragraph(hindi[ctx], "500 46px Hindi", 711);
-  c.fillStyle = "#103f37";
+  c.fillStyle = "#10284b";
   c.fillRect(0, 954, 1080, 126);
   c.fillStyle = "#fff";
   c.font = "600 35px DM";

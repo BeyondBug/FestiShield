@@ -5,14 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>FestiShield — Check a message</title>
     <link rel="stylesheet" href="/assets/style.css" />
-    <link rel="icon" href="/assets/icons/shield-check.svg" />
+    <link rel="icon" href="/assets/emblem.svg" />
     <script defer src="/assets/app.js"></script>
   </head>
   <body data-runtime="LOCAL MODE">
     <header>
       <div class="wrap bar">
         <a class="brand" href="/" aria-label="FestiShield home"
-          ><span class="logo"><i data-i="shield-check"></i></span>FestiShield</a
+          ><img width="34" height="38" alt="" src="/assets/emblem.svg">FestiShield</a
         >
         <nav>
           <button data-dialog="guide" title="Scam guide">
@@ -25,23 +25,15 @@
         </nav>
       </div>
     </header>
-    <main class="wrap">
+    <main>
       <div class="intro">
-        <div class="headline">
-          <div class="eyebrow">
-            <i data-i="snowflake"></i>Festive scam checker
-          </div>
-          <h1>Is this a scam<span>?</span></h1>
-          <p>
-            Check suspicious messages, screenshots and QR codes before you
-            click, pay or reply.
-          </p>
-        </div>
-        <img
-          src="/assets/fox.webp"
-          alt="A fox in a winter scarf carrying a letter through a snowy village"
-        />
+       <img src="/assets/alpine.webp" alt="">
+       <div class="wrap">
+       <h1>Scam checker</h1>
+       <p>Check a festive offer, delivery text or payment request before you click or pay.</p>
+       </div>
       </div>
+      <div class="desk wrap">
       <section class="card" id="composer" aria-label="Scam checker">
         <div class="switch">
           <div class="tabs">
@@ -66,13 +58,13 @@
             aria-label="Message to check"
             spellcheck="false"
             maxlength="4000"
-            placeholder="Paste a suspicious SMS, WhatsApp message or email here…"
+            placeholder="Type or paste a message, email or link…"
           ></textarea>
           <div class="tools">
             <button id="paste" class="subtle">
               <i data-i="clipboard-paste"></i>Paste</button
             ><button id="clear" hidden><i data-i="trash-2"></i>Clear</button
-            ><span id="count">0 / 4,000</span>
+            ><button id="mask" hidden><i data-i="lock-keyhole"></i>Mask details</button><span id="count">0 / 4,000</span>
           </div>
         </div>
         <div id="upload" hidden>
@@ -109,7 +101,7 @@
             <div id="category" class="eyebrow"></div>
             <h2 id="level"></h2>
             <p id="step"></p>
-            <div id="details"></div>
+            <div id="details"></div><div id="links"></div>
             <div class="row">
               <button class="outline" id="family">
                 <i data-i="share-2"></i>Family card</button
@@ -126,16 +118,16 @@
           </div>
           <div>
             <h3 id="reason">What we spotted</h3>
-            <div id="hits"></div>
+            <blockquote id="evidence" dir="auto"></blockquote><div id="hits"></div>
             <p class="fine" id="model"></p>
           </div>
         </div>
       </section>
       <section id="samples">
-        <h2>Try an example</h2>
+      <h2>Sample inbox</h2><p>Choose a message to try it.</p>
         <div id="examples"></div>
       </section>
-      <div class="foot">
+      </div><div class="foot wrap">
         <span
           ><i data-i="shield-check"></i>FestiShield can miss scams. Always
           verify the sender.</span
