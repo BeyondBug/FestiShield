@@ -106,6 +106,17 @@ class Tests(unittest.TestCase):
             res = post(object(), "/scan", b'{"message":"send OTP"}')
             self.assertEqual(json.loads(res)["level"], "High risk")
 
+        with (
+            patch.object(app, "runtime", None, create=True),
+            patch.object(app, "lite", True),
+            patch.object(app.subprocess, "run", side_effect=AssertionError),
+        ):
+            fresh = "Your winter sale refund of ₹649 will be credited to your original payment method."
+            data = json.dumps({"messages": [fresh, "upi://pay?pa=demo@ybl&am=649"]}).encode()
+            self.assertEqual(json.loads(post(object(), "/scan", data))["level"], "High risk")
+            self.assertIn("error", json.loads(post(object(), "/watch", b'{}')))
+            self.assertIn("error", json.loads(post(object(), "/extract/qr", b'{}')))
+
     def test_genuine_otp_notice_is_not_high_risk(self):
         for s in [
             "Your OTP for login is 482910. Do not share it with anyone. - HDFC Bank",

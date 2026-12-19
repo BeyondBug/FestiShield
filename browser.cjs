@@ -302,6 +302,33 @@ im.save('${temp}/image.png')`,
       await click("#editCase");
       await click("#eraseCase");
       await click("#exitCase");
+      if (width === 1440 || width === 320) {
+        await click("#compare");
+        const fields = page.locator("#sources textarea");
+        await fields.first().fill("Your winter sale refund of ₹649 will be credited to your original payment method.");
+        await fields.nth(1).fill("upi://pay?pa=cafe@ybl&am=99&cu=INR");
+        await click("#runCase");
+        await page.locator("#caseResults").waitFor();
+        assert.equal(await page.locator(".route").count(), 0);
+        assert.equal(await page.innerText("#caseVerdict h3"), "Review carefully");
+        await click("#editCase");
+        await click("#addItem");
+        await fields.nth(2).fill("upi://pay?pa=winter@ybl&am=649&cu=INR");
+        await click("#runCase");
+        await page.locator(".route").first().waitFor();
+        assert.equal(await page.innerText("#caseVerdict h3"), "High risk");
+        assert.match(await page.innerText(".moneyFlow"), /Item 3/);
+        assert.deepEqual(await page.locator(".route strong").allTextContents(), ["₹649", "₹649"]);
+        await click("#editCase");
+        await fields.nth(1).fill("upi://pay?pa=cafe@ybl&am=649&cu=INR");
+        await click("#runCase");
+        await page.locator("#caseResults").waitFor();
+        assert.equal(await page.locator(".route").count(), 0);
+        assert.equal(await page.isVisible("#caseFamily"), false);
+        await click("#editCase");
+        await click("#eraseCase");
+        await click("#exitCase");
+      }
       const local =
         (await page.locator("body").getAttribute("data-runtime")) ===
         "AWS LOCAL";

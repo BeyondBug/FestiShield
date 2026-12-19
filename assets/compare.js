@@ -70,7 +70,7 @@
     label.htmlFor = box.id;
     box.value = text;
     box.maxLength = 4000;
-    box.placeholder = "Paste a message or read an image below";
+    box.placeholder = textOnly ? "Paste a message or UPI request" : "Paste a message or read an image below";
     box.spellcheck = false;
     let readVersion = 0;
     box.oninput = () => {
@@ -90,7 +90,7 @@
     row.append(bar, box);
     const tools = node("div", "");
     tools.className = "row";
-    for (const kind of ["image", "qr"]) {
+    for (const kind of textOnly ? [] : ["image", "qr"]) {
       const upload = node("button", ""),
         file = node("input", "");
       withIcon(

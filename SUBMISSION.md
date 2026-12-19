@@ -2,11 +2,11 @@
 
 ## Short writeup
 
-During winter sales, a refund message and a payment QR can each look routine. Together they can tell a very different story. FestiShield shows a family that the promised ₹499 is coming in while the payment request would send ₹499 out.
+During a winter sale, a shop promises a ₹499 refund. A QR code arrives for the same amount. FestiShield shows that approving the request would send ₹499 to the payee. A family can pause, open the original shopping app and verify the refund independently.
 
-Check two to five related items in one scan, see which details changed, and inspect every warning. The app compares payment direction, amounts, recipients and repeated destinations. It also reads screenshots and QR codes locally, generates English and Hindi advice cards, and offers practice cases and five recovery checklists.
+Check two to five related items in one scan, see which details changed, and inspect every warning. The app compares payment direction, amounts and recipients. If there is no unique matching amount, it asks the user to check the items instead of guessing which QR belongs to the refund. It also reads screenshots and QR codes locally, generates English and Hindi advice cards, and offers practice cases and five recovery checklists.
 
-FestiShield combines two compact local models with rules. On 642 held-out multilingual texts, phishing misses fell from 57 to 9 and ordinary messages sent to review fell from 81 to 12. Of 247 phishing examples, 102 reached High risk. One promotion also received High risk. The sample comes from the same dataset as the multilingual training split. See the [evaluation](docs/MULTILINGUAL.md) for limits and sources.
+FestiShield combines two compact local models with rules. On 642 held-out multilingual texts, phishing misses fell from 57 to 9 and ordinary messages sent to review fell from 81 to 12. Of 247 phishing examples, 102 reached High risk. One promotion also received High risk. The sample comes from the same dataset as the multilingual training split. That SMS benchmark did not evaluate the QR workflow. See the [evaluation](docs/MULTILINGUAL.md) for limits and sources.
 
 A parcel scam and a holiday sale can reuse a website. With permission, FestiShield remembers a keyed fingerprint for seven days and flags a repeat, without saving messages or raw addresses. A match is a reminder to verify the seller.
 
@@ -28,7 +28,7 @@ Consult the [official overview](https://www.wemakedevs.org/aws/winter), [rules u
 
 ## Judge walkthrough
 
-Use [the event criteria](https://www.wemakedevs.org/aws/winter) and [submission rules](https://www.wemakedevs.org/aws/winter/rules) alongside the [2 minute 51 second demo](docs/FestiShield.mp4).
+Use [the event criteria](https://www.wemakedevs.org/aws/winter) and [submission rules](https://www.wemakedevs.org/aws/winter/rules) alongside the [2 minute 41 second captioned demo](docs/FestiShield.mp4).
 
 | Criterion | Evidence to check | Remaining limitation |
 | --- | --- | --- |
@@ -36,4 +36,4 @@ Use [the event criteria](https://www.wemakedevs.org/aws/winter) and [submission 
 | AWS use | Open AWS local tools. Save an example destination, reload, detect it in a different offer and forget it. | Lambda emulation and DynamoDB Local leave production permissions and scaling untested. |
 | Design and usability | Open the bilingual family card and check that amounts and addresses are absent. Try the narrow mobile view. | Automated layout and accessibility checks need follow-up with real families. |
 | Execution | Run the 44 synthetic checks and the separate QR, OCR, isolation and retention tests in README. | The synthetic cases guided tuning. The historical SMS dataset measures spam detection only. |
-| Video | The opening interaction shows the refund contradiction. A second example compares replacement QR codes. Later scenes show private watch, recovery and AWS tooling. | The edited walkthrough uses timed browser captures and synthesized speech. The final YouTube link still needs publication. |
+| Video | The same refund case shows separate verdicts, payment arrows, the live local AWS check, saving and forgetting a returning address and a family card. | The edited walkthrough uses timed browser captures and synthesized speech. The final YouTube link still needs publication. |

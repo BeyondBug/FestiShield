@@ -36,7 +36,7 @@
  ["ordinary","caution","Your winter sale discount is now available."],
  ["ordinary","caution","रिफंड लेने के लिए पिन न डालें।"],
  ["linked","high","₹599 cashback for Christmas orders.","upi://pay?pa=store@ybl&am=599&cu=INR"],
- ["linked","high","Your return is complete.","Your winter sale refund is ready.","upi://pay?pa=returns@ybl&am=800&cu=INR"],
+ ["linked","caution","Your return is complete.","Your winter sale refund is ready.","upi://pay?pa=returns@ybl&am=800&cu=INR"],
  ["linked","high","Get ₹200 cash back on woollens.","upi://pay?pa=sale@ybl&am=200"],
  ["linked","caution","We do not issue refunds on clearance items.","upi://pay?pa=sale@ybl&am=200"],
  ["linked","caution","No refund on winter clearance.","upi://pay?pa=sale@ybl&am=200"],

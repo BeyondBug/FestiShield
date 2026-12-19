@@ -14,6 +14,9 @@ def instructions(text):
         "",
         text,
     )
+    # "Never" can govern several actions within a single clause.
+    action = rf"(?:(?:share|send|enter|give|disclose) {secret}|scan (?:a |the |any )?qr(?: code)?|approve (?:a |the )?(?:upi )?payment)"
+    text = re.sub(rf"\b{negative} {action}(?:, ?{action})*(?:,? (?:and|or|nor) {action})+", " ", text)
     for phrase in (
         rf"\b{secret} (?:kabhi (?:bhi )?)?(?:kisi ko )?share (?:mat|nahi|na) (?:karo|karein|karna)\b",
         r"(?:पिन|ओटीपी) (?:कभी )?साझा (?:न|मत) (?:करें|करना)",
@@ -34,30 +37,35 @@ def instructions(text):
     return text
 
 
-def credit_claim(text):
-    """Look for an outstanding credit in prose, never in URI fields."""
+def credit_context(text):
+    """Return only clauses describing prospective credits, with their amounts."""
     text = re.sub(r"(?:https?://|upi://|www\.)\S+", " ", text.lower())
-    # Periods in currency abbreviations and decimal amounts are not sentence breaks.
-    text = re.sub(r"\brs\.(?=\s*\d)|(?<=\d)\.(?=\d)", " ", text)
-    text = re.sub(r"\b(?:no |without |non[- ]?)(?:cash ?back|refunds?)\b", " ", text)
-    text = re.sub(
-        r"\b(?:refund|cash ?back)\b[^.!?;।\n]{0,32}(?<!not )(?<!not yet )(?<!never )\b(?:credited|completed|received|processed|cancelled)\b",
-        " ",
-        text,
-    )
-    text = re.sub(r"रिफ़?ंड (?:आ गया है|मिल गया है)", " ", text)
-    for sentence in re.split(r"[.!?;।\n]|\bbut\b", text):
-        if re.search(
-            r"(?:never|do not|don.t|no upi pin|not required|no need|not eligible|cannot)",
-            sentence,
+    text = re.sub(r"\brs\.(?=\s*\d)", "rs ", text)
+    pending = []
+    for part in re.split(r"[!?;।\n]|\.(?!\d)|\bbut\b", text):
+        if re.search(r"\b(?:never|do not|don.t|no upi pin|not required|no need|not eligible|cannot)\b", part):
+            continue
+        part = re.sub(r"\b(?:no |without |non[- ]?)(?:cash ?back|refunds?)\b|\brefund policy\b", " ", part)
+        if not re.search(
+            r"\b(?:refund|cash ?back|receive money|paisa (?:wapas )?milega|paise (?:wapas )?milenge)\b|रिफ़?ंड|कैशबैक|(?:पैसे|वापस) मिलेंगे",
+            part,
         ):
             continue
-        if re.search(
-            r"\b(?:refund|cash ?back|receive money|paisa (?:wapas )?milega|paise (?:wapas )?milenge)\b|रिफ़?ंड|कैशबैक|(?:पैसे|वापस) मिलेंगे",
-            sentence,
-        ):
-            return True
-    return False
+        settled = re.search(r"\b(?:credited|completed?|received|processed|deposited|refunded|issued|settled|paid|sent|successful)\b|आ गया है|मिल गया है", part)
+        if re.search(r"\b(?:cancelled|canceled|denied|rejected)\b", part):
+            continue
+        # A later promise about a statement must not reopen a completed credit.
+        future = settled and re.search(
+            r"\b(?:will|shall|should|would|to be|due|pending|expected|not|yet to|tomorrow|soon)\b",
+            part[:settled.start()],
+        )
+        if not settled or future:
+            pending.append(part)
+    return " ".join(pending)
+
+
+def credit_claim(text):
+    return bool(credit_context(text))
 
 
 def scan(raw):

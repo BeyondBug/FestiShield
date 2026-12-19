@@ -34,6 +34,7 @@ const advice = [
   "An order update without links or demands can be routine. Verify it directly if you were not expecting an order.",
 ];
 const cloud = document.body.dataset.runtime === "AWS LAMBDA";
+const textOnly = document.body.dataset.runtime === "TEXT ONLY";
 const msg = $("msg"),
   check = $("check");
 let mode = "text",
@@ -94,6 +95,13 @@ document
   .querySelectorAll("[data-mode]")
   .forEach((b) => (b.onclick = () => tab(b.dataset.mode)));
 $("runtime").textContent = cloud ? "AWS Mumbai" : "On this device";
+if (textOnly) {
+  $("runtime").textContent = "Local text only";
+  document.querySelectorAll('[data-mode]:not(#text)').forEach(b => b.hidden = true);
+  $("compare").querySelector("small").textContent = "Compare texts or pasted UPI requests";
+  document.querySelector("#caseEditor .casePanel > p").textContent =
+    "Compare messages and pasted UPI requests. Image reading is off in text-only mode.";
+}
 msg.oninput = change;
 $("mask").onclick = () => {
   const original = msg.value;

@@ -8,7 +8,7 @@ source = (
     )
     .replace("from watch import watch_request", "")
     .replace("from linked import compare", "")
-    .replace("from detector import scan, credit_claim", "")
+    .replace("from detector import scan, credit_context", "")
     .replace("from features import features", "")
     .replace("from multilingual import lang_features", "")
     .replace("from language_weights import language_score", "")

@@ -1,6 +1,6 @@
 import unittest
 
-from detector import scan
+from detector import scan, credit_claim
 from linked import compare
 
 
@@ -44,11 +44,15 @@ class ShopperLanguage(unittest.TestCase):
             "आपको ₹499 वापस मिलेंगे",
             "आपको ₹499 का रिफ़ंड मिलेगा",
             "Refund of Rs. 499 not yet credited",
-            "Refund of Rs. 100 credited. Your next refund is ready.",
             "आपका रिफंड आ गया है। आपको ₹499 वापस मिलेंगे।",
         ):
             with self.subTest(msg=msg):
                 self.assertTrue(compare([msg, self.payment])["flow"])
+
+    def test_previous_amount_does_not_identify_the_next_credit(self):
+        msg = "Refund of Rs. 100 credited. Your next refund is ready."
+        self.assertTrue(credit_claim(msg))
+        self.assertIsNone(compare([msg, self.payment])["flow"])
 
     def test_settled(self):
         for msg in (
