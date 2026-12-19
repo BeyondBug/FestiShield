@@ -4,3 +4,7 @@ __pycache__/
 inline.yaml
 packaged.yaml
 packaged.json
+node_modules/
+.venv/
+captures/
+.ruff_cache/

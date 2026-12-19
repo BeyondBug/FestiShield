@@ -1,70 +1,217 @@
-"""Render actual scanner and AWS CLI output as a captioned silent demo."""
-from PIL import Image,ImageDraw,ImageFont
-import subprocess as sp, textwrap, json, tempfile, pathlib, sys
-def run(args,body=''):
-    return sp.run(args,input=body,text=True,check=True,capture_output=True).stdout.strip()
-build=run(['python3','build.py'])
-source=json.loads(pathlib.Path('packaged.json').read_text())['Resources']['Detector']['Properties']['Code']['ZipFile']
-assert source.strip()==pathlib.Path('detector.py').read_text().strip()
-with tempfile.TemporaryDirectory() as tmp:
-    script=pathlib.Path(tmp)/'index.py'
-    script.write_text(source)
-    result=run([sys.executable,'-c',"""import runpy,sys
-fn=runpy.run_path(sys.argv[1])['handler']
-r=fn({'message':'Send OTP to claim a voucher'},None)
+"""Build a narrated demo from browser.cjs captures and real AWS CLI output."""
+
+from PIL import Image, ImageDraw, ImageFont
+from pathlib import Path
+import os, sys, json, subprocess as sp, tempfile, textwrap, wave, shutil
+
+shots = Path(sys.argv[1])
+voice = Path(sys.argv[2]).absolute()
+scenes = [
+    (
+        "home",
+        "A festive delivery",
+        "You ordered a Christmas gift. A text asks for nine rupees to release it. Would you pay? Our team, Beyond Bug, built Festi Shield to help families check first.",
+    ),
+    (
+        "imageInput",
+        "Start with a screenshot",
+        "Paste a message or upload a screenshot. The text is read on your device. You can correct mistakes and remove personal details before checking.",
+    ),
+    (
+        "imageResult",
+        "See the clues",
+        "Here the payment request, time pressure, and link combine into a high risk warning. Check the order in your shopping app. The scanner never visits the link.",
+    ),
+    (
+        "routine",
+        "Compare a routine text",
+        "This ordinary delivery update has few warning signs. We still cannot verify who sent it.",
+    ),
+    (
+        "cashback",
+        "A fake reward",
+        "Now a festive cash back offer asks for a payment pin. You never need to enter your pin to receive money.",
+    ),
+    (
+        "qrInput",
+        "Read a QR code",
+        "A payment code can hide the recipient. Our local reader extracts the request without opening a payments app.",
+    ),
+    (
+        "qrResult",
+        "Check the payee",
+        "Here the code requests four hundred and ninety nine rupees. The displayed name is unverified. A payment request alone does not prove fraud.",
+    ),
+    (
+        "family",
+        "Warn your family",
+        "Save a card in English and Hindi to share with family. It leaves out the original link, message and payment details.",
+    ),
+    (
+        "help",
+        "Act quickly",
+        "If someone has already paid, our India guide points them to their bank, the national fraud helpline, and the official reporting portal.",
+    ),
+    (
+        "how",
+        "Measure the limits",
+        "We trained a small classifier on historical text messages. It caught 109 of 124 spam texts in our test split. This measures spam, not modern fraud. Rules check for payment tricks separately.",
+    ),
+    (
+        "aws",
+        "Build with AWS",
+        "The open source A W S command line tool invokes our local Lambda adapter. We also package the same model and rules with Cloud Formation and test the extracted handler locally. No cloud account is needed for this demo.",
+    ),
+    (
+        "mobile",
+        "Check before paying",
+        "This is Festi Shield on a mobile screen. A few seconds of checking can help a whole family pause before paying.",
+    ),
+]
+
+
+def run(args):
+    return sp.check_output(args, text=True).strip()
+
+
+def font(size, bold=False):
+    return ImageFont.truetype(
+        "/usr/share/fonts/noto/NotoSans-" + ("Bold" if bold else "Regular") + ".ttf",
+        size,
+    )
+
+
+def render(folder):
+    build = run(["python3", "build.py"])
+    code = json.loads(Path("packaged.json").read_text())["Resources"]["Detector"][
+        "Properties"
+    ]["Code"]["ZipFile"]
+    script = folder / "index.py"
+    script.write_text(code)
+    output = run(
+        [
+            sys.executable,
+            "-c",
+            """import runpy,sys
+r=runpy.run_path(sys.argv[1])['handler']({'message':'Send OTP to claim a voucher'},None)
 print(r['level'], '/', r['context'])
-print(r['step'])""",str(script)])
-mint='#83f1cb'
-def font(size,bold=False):
-    return ImageFont.truetype('/usr/share/fonts/noto/NotoSans-'+('Bold' if bold else 'Regular')+'.ttf',size)
-with tempfile.TemporaryDirectory() as d:
-    frames=[]
-    def slide(title,caption,lines,seconds):
-        im=Image.new('RGB',(1600,900),'#09192e')
-        draw=ImageDraw.Draw(im)
-        def label(x,y,s,size=28,color='white',bold=False):
-            draw.text((x,y),s,font=font(size,bold),fill=color)
-        label(85,42,'FESTISHIELD     /     BEYONDBUG',24,mint,True)
-        label(1300,42,'WINTER HACKS',22,'#b2ccdc',True)
-        label(82,100,title,53,'white',True)
-        label(85,193,caption,29,'#bfd7ec')
-        draw.rounded_rectangle((80,278,1520,827),24,'#112942',outline='#305475',width=2)
-        y=305
-        for line,style in lines:
-            for chunk in textwrap.wrap(line,90):
-                label(122,y,chunk,27,[ '#d5e1f0',mint,'#ffcb9a'][style],bool(style))
-                y+=39
-        assert y<857,y
-        path=d+'/'+str(len(frames))+'.png'
+print(r['step'])""",
+            str(script),
+        ]
+    )
+    lines = [
+        "AWS CLI   /   local build",
+        run(["aws", "--version"]).split(" Linux")[0],
+        "",
+        "1   Browser → local bridge → AWS CLI",
+        "aws lambda invoke --function-name festishield",
+        "--endpoint-url http://127.0.0.1:<local port>",
+        "",
+        "2   Package the Lambda source and model",
+        "aws cloudformation package",
+        build.splitlines()[0],
+        "",
+        "3   Test the packaged handler locally",
+        "“Send OTP to claim a voucher”",
+        *output.splitlines(),
+        "",
+        "No live cloud deployment",
+    ]
+    txt = folder / "script.txt"
+    txt.write_text("\n".join(s[2] for s in scenes))
+    sp.run(
+        [
+            "piper",
+            "-m",
+            str(voice),
+            "-i",
+            str(txt),
+            "-d",
+            str(folder),
+            "--length-scale",
+            "1.04",
+        ],
+        check=True,
+    )
+    audio = sorted(folder.glob("*.wav"))
+    assert len(audio) == len(scenes), len(audio)
+    listing = []
+    full = wave.open(str(folder / "full.wav"), "wb")
+    for index, (shot, title, caption) in enumerate(scenes):
+        with wave.open(str(audio[index])) as a:
+            if index == 0:
+                full.setparams(a.getparams())
+            rate = a.getframerate()
+            n = a.getnframes()
+            full.writeframes(a.readframes(n) + bytes(2 * rate))
+        im = Image.new("RGB", (1920, 1080), "#0b3933")
+        d = ImageDraw.Draw(im)
+
+        def label(x, y, s, sz, color="#fff9ef", bold=False):
+            d.text((x, y), s, font=font(sz, bold), fill=color)
+
+        label(49, 53, "FestiShield", 52, bold=True)
+        label(52, 139, "BEYONDBUG    /    WINTER HACKS", 21, "#94dec3", True)
+        y = 245
+        for part in textwrap.wrap(title, 19):
+            label(49, y, part, 39, "#ffbb83", True)
+            y += 57
+        y += 24
+        for part in textwrap.wrap(caption, 26):
+            label(52, y, part, 29)
+            y += 43
+        assert y <= 984, (shot, y)
+        label(53, 983, f"{index + 1:02}   /   {len(scenes)}", 23, "#a2dfcc", True)
+        d.rounded_rectangle((530, 56, 1870, 1024), radius=26, fill="#fef9ef")
+        if shot == "aws":
+            for j, line in enumerate(lines):
+                d.text(
+                    (590, 108 + j * 52),
+                    line,
+                    font=font(30, j in [0, 3, 7, 11]),
+                    fill="#103f37",
+                )
+        else:
+            pic = Image.open(shots / (shot + ".png")).convert("RGB")
+            pic.thumbnail((1340, 954), Image.Resampling.LANCZOS)
+            im.paste(pic, (1200 - pic.width // 2, 540 - pic.height // 2))
+        path = folder / f"{index}.png"
         im.save(path)
-        frames.append((path,seconds))
-    slide('Check before you click.','For shoppers and families in India, even a small delivery fee can be a warning sign.',[
-        ('A text arrives just before Christmas.',1),
-        ('“Your Christmas parcel is held. Pay ₹9 within 10 minutes at parcel.example”',2),
-        ('Would you pay to keep a gift on schedule?',0),
-        ('FestiShield checks the wording without visiting the link.',1),
-        ('The next screens show real output from our local Python scanner.',0)],9)
-    for title,message in [
-        ('A small fee and a short deadline','Your Christmas parcel is held. Pay ₹9 within 10 minutes at parcel.example'),
-        ('A reward that asks for a code','You won a New Year gift voucher! Send OTP to claim immediately.'),
-        ('A routine delivery update','Your order will arrive tomorrow. Track it in the app.')]:
-        out=run(['python3','scan.py'],message)
-        slide(title,message,[(s,2 if i==0 else int('  /  ' in s or s=='Next step')) for i,s in enumerate(out.splitlines())],14 if len(out)>300 else 9)
-    slide('How the decision works','One detector runs locally and packages for AWS Lambda.',[
-        ('01   Check the request',1),('Rules look for codes, payment instructions, urgency and hidden destinations.',0),
-        ('02   Compare wording',1),('A Naive Bayes classifier learns from 36 synthetic messages. A scam-like vote adds two points. Rules can flag a message on their own.',0),
-        ('03   Explain the result',1),('Six points triggers high risk. Other clues or unfamiliar text prompt review. Few indicators never guarantees safety.',0)],13)
-    slide('Building with the AWS CLI','Offline build   /   AWS CloudFormation   /   No cloud deployment',[
-        ('$ aws --version',1),(run(['aws','--version']).split(' Linux')[0],0),
-        ('$ python3 build.py',1),('Runs aws cloudformation package with inline Lambda code',0),
-        (build.splitlines()[0],2),('Local test of the handler extracted from packaged.json',1),
-        ('Input  /  Send OTP to claim a voucher',0)]+[(s,2) for s in result.splitlines()],14)
-    slide('Pause. Verify. Then decide.','FestiShield   /   BeyondBug',[
-        ('Open the official app independently to verify an unexpected request.',1),
-        ('Never share payment PINs or one-time passwords.',0),
-        ('If you lost money in India, call 1930 immediately.',2),
-        ('Report at cybercrime.gov.in',0),
-        ('Prototype limitations',1),('English-first, limited Hindi rules, no sender verification or live reputation data.',0)],10)
-    listing=pathlib.Path(d)/'list'
-    listing.write_text(''.join(f"file \'{p}\'\nduration {t}\n" for p,t in frames)+f"file \'{frames[-1][0]}\'\n")
-    sp.run(['ffmpeg','-loglevel','error','-y','-f','concat','-safe','0','-i',str(listing),'-vf','fps=12','-pix_fmt','yuv420p','-c:v','libx264','-preset','veryfast','-movflags','+faststart','FestiShield.mp4'],check=True)
+        listing.append(f"file '{path}'\nduration {1 + n / rate:.6f}\n")
+    full.close()
+    (folder / "list").write_text("".join(listing) + f"file '{path}'\n")
+    sp.run(
+        [
+            "ffmpeg",
+            "-loglevel",
+            "error",
+            "-y",
+            "-f",
+            "concat",
+            "-safe",
+            "0",
+            "-i",
+            str(folder / "list"),
+            "-i",
+            str(folder / "full.wav"),
+            "-vf",
+            "fps=12",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-c:a",
+            "aac",
+            "-shortest",
+            "-movflags",
+            "+faststart",
+            "FestiShield.mp4",
+        ],
+        check=True,
+    )
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    render(Path(tmp))

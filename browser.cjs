@@ -4,6 +4,8 @@ const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const temp = fs.mkdtempSync(require("node:os").tmpdir() + "/festi-");
 const capture = process.env.CAPTURE;
+if (capture) fs.mkdirSync(capture, { recursive: true });
+const { AxeBuilder } = require("@axe-core/playwright");
 (async () => {
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
@@ -33,6 +35,16 @@ const capture = process.env.CAPTURE;
           ),
           name + " overflow " + width,
         );
+        if (width === 1440 && ["home", "parcel"].includes(name)) {
+          await page.evaluate(() =>
+            Promise.all(document.getAnimations().map((a) => a.finished)),
+          );
+          const checks = await new AxeBuilder({ page }).analyze();
+          assert.deepEqual(
+            checks.violations.map((v) => v.id),
+            [],
+          );
+        }
         if (capture && width === 1440) {
           await page.waitForTimeout(300);
           await page.screenshot({ path: capture + "/" + name + ".png" });

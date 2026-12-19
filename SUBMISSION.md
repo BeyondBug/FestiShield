@@ -4,11 +4,13 @@
 
 During winter shopping season, a family expecting several deliveries can easily mistake a fake parcel fee for a genuine update. FestiShield lets people check a message before clicking. It also covers gift vouchers, holiday sales, UPI cashback and urgent charity appeals.
 
-We built a Python scanner and web interface. A small Naive Bayes classifier trained on original synthetic examples works alongside explicit rules. People see the words behind the warning and a way to check independently. Even a routine-looking message cannot establish who sent it.
+A family can paste a text, upload a screenshot or read a UPI QR without opening the destination. FestiShield explains pressure tactics, exposes the requested amount and payment address, and suggests a way to verify independently. Families can share a warning card in English and Hindi without forwarding a dangerous link. The recovery guide covers bank contact and India’s 1930 helpline.
 
-We use the open-source AWS CLI to package the detector as an inline AWS Lambda function in CloudFormation. Our demo shows the offline build and a local invocation of the extracted handler. The web bridge supports AWS CLI invocation against a local adapter or a private Lambda in Mumbai. We tested the detector and package locally. Playwright verified all six examples in Chromium and tested desktop and mobile layouts. Cloud deployment remains unverified.
+The scanner combines rules with logistic regression trained on 4,109 historical SMS texts. On a separate 1,028-message test split the classifier detected 109 of 124 spam messages and flagged one ordinary message. This measures SMS spam only. We do not claim accuracy for modern fraud.
 
-AI disclosure — OpenAI Codex assisted with research, code, tests, documentation and video generation. See README for dependency credits.
+The open-source AWS CLI invokes our local Lambda adapter and packages the detector with AWS CloudFormation. We ran the extracted Lambda handler locally and tested the browser workflow at four screen widths. The project supports private invocation of a Lambda in Mumbai. We did not deploy cloud resources.
+
+AI disclosure — OpenAI Codex assisted with research, implementation, tests, documentation and demo production. OpenAI image generation created the illustration. Piper synthesized the narration. See README for dataset, model, font, icon and tool credits.
 
 ## Entry checklist — keep separate from the writeup
 

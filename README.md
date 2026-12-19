@@ -1,43 +1,70 @@
-# FestiShield • BeyondBug
+# FestiShield · BeyondBug
 
-A winter scam checker for families in India. A shopper waiting for a Christmas gift receives an unexpected ₹9 redelivery request. FestiShield points out the payment, the deadline and the link, then suggests checking tracking in the original shopping app.
+**Should I pay ₹9 to release a Christmas parcel?** FestiShield checks the message, explains which parts deserve attention, and helps people warn their families without forwarding the suspicious content.
 
-## Try it
+![The FestiShield text, screenshot and QR scanner](docs/home.webp)
 
-From this directory on Linux with Python 3.11+ and AWS CLI v2 on PATH, run
+## Run locally
 
-```sh
-python3 app.py
-```
-
-Open http://127.0.0.1:8080/ and try Parcel, then Routine. Local mode needs no AWS account. Stop with Ctrl+C. The UI requires the server. To run just the detector without AWS CLI, pipe synthetic text into the scanner.
+For the web app use Linux, Python 3.11+, AWS CLI v2 on PATH, Tesseract with English data and ZBar (zbarimg). On Arch the image reader packages are tesseract, tesseract-data-eng and zbar. The AWS CLI works in local mode without credentials. If you already have Pillow installed, you can run python3 app.py directly.
 
 ```sh
-echo 'Your Christmas parcel is held. Pay ₹9 within 10 minutes at parcel.example' | python3 scan.py
-python3 -m unittest -v
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+python app.py
 ```
 
-The tests include a simulated HTTP round trip with a stubbed CLI transport and an actual offline AWS CLI build. For a browser check with the server running, install playwright-core in an isolated directory and run
+Open [FestiShield](http://127.0.0.1:8080/). Pick Parcel delivery and check the message, then compare Routine text. Try a screenshot, review the extracted text and scan it. Upload a payment QR to read the requested amount and recipient without opening a payment app. Choose Family card on a result to download bilingual advice. Stop the server with Ctrl+C.
+
+For a text-only check with the Python standard library, run
 
 ```sh
-deps=$(mktemp -d)
-npm install --prefix "$deps" playwright-core
-NODE_PATH="$deps/node_modules" CHROMIUM=/usr/bin/chromium node browser.cjs
+echo 'Parcel held. Pay ₹9 immediately at https://parcel.example' | python3 scan.py
 ```
 
-## How a scan works
+Only use redacted examples. Never paste a real password, PIN or OTP.
 
-The browser submits a message of up to 4,000 characters to a loopback Python bridge. The bridge calls AWS CLI lambda invoke. In local mode an unsigned invocation goes to a second loopback endpoint implementing the synchronous Lambda invocation route. This is a small local adapter, not AWS infrastructure. In cloud mode the CLI signs the call and invokes the deployed function in Mumbai. Short, isolated scans suit on-demand AWS Lambda. There is no public function URL or database.
+## What happens during a check
 
-The detector normalizes Unicode, removes formatting characters, then finds payment, urgency, credential, reward, account and link signals. A multinomial Naive Bayes classifier uses smoothed word frequencies from 18 synthetic examples per class. Each recognized word votes once during inference. A scam-like vote contributes two points and a routine vote cannot cancel explicit signs. Six points triggers high risk. Lesser evidence or fewer than two known words prompts review. These are heuristic thresholds. No real-world accuracy has been established.
+1. Local Tesseract or ZBar reads a PNG, JPEG or WebP up to 6 MB and 12 MP. The user can correct OCR errors. Only the reviewed text is passed to the detector.
+2. The browser posts up to 4,000 characters to a loopback Python bridge. The bridge runs AWS CLI lambda invoke. In local mode the CLI sends an unsigned request to our loopback adapter implementing the synchronous Lambda invocation route. In cloud mode it signs the call to the deployed Lambda in Mumbai. Short independent scans fit on-demand Lambda. No public endpoint, database or paid model API is required.
+3. The handler normalizes text and checks payment instructions, access requests, rewards, pressure, links and credential requests. It parses UPI payment fields and displays link hosts without visiting them. A machine learning vote can add two points. Six points triggers high risk. Other clues or limited vocabulary prompt review. Low scores cannot establish safety.
+4. A family card uses fixed guidance for the detected category, without the original text, addresses or codes. Copy advice and Listen also use generic guidance. System speech services may process that guidance externally.
 
-English is the primary language. Some Hindi phrases work through rules. Misspellings, negation, quoted warnings, unusual domains and unfamiliar languages can cause errors. There is no live URL reputation check, attachment scan or sender authentication. Never rely on a low result to authorize payment.
+![Example family card in English and Hindi](docs/family.webp)
 
-Use redacted samples. No pasted links are fetched. The bridge prints verdicts, uses temporary files for CLI responses and keeps no application history. Local processes, CLI history if enabled, and browser features can expose content. Cloud mode sends the message to AWS. Keep this demo bound to loopback.
+## Model evidence
+
+We adapted the [UCI SMS Spam Collection](https://doi.org/10.24432/C5CC84) by T. Almeida and J. Hidalgo (2011), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes include normalizing numbers and whitespace, deduplicating normalized messages, a stratified 80/20 split with seed 42, feature hashing and training logistic regression. The derived weights in sms_model.py are distributed under CC BY 4.0. No corpus texts are bundled.
+
+The model hashes words and character trigrams into 16,384 features. Quantized signed-byte weights keep inference small enough for an inline CloudFormation Lambda and require only the Python standard library. We trained on 4,109 texts. Results on 1,028 held-out texts using the quantized classifier are in [metrics.json](metrics.json).
+
+| Actual label | Voted ordinary | Voted spam |
+|---|---:|---:|
+| Ordinary | 903 | 1 |
+| Spam | 15 | 109 |
+
+Spam precision was 99.1% and recall was 87.9%. These figures apply to historical SMS spam classification only. We have no measured accuracy for real festive fraud, combined rules, UPI requests, voice, OCR or Hindi messages. Related templates may occur in both splits. Scores are heuristic, not probabilities. Negation, quoted examples, multilingual text and unfamiliar schemes can mislead the detector. OCR supports English. Some Hindi phrases have rule coverage.
+
+To reproduce, install requirements-train.txt in a separate environment and run python train.py. It downloads the UCI archive, checks its checksum and regenerates the model and metrics. You can pass the archive filename instead.
+
+## Test and rebuild
+
+Run python -m unittest -v for 11 checks including an in-memory HTTP test, a real AWS CLI packaging run and execution of the extracted handler. For browser checks, leave the local server running. Use Node 22.12+, Chromium, qrencode, and Noto Sans Regular under /usr/share/fonts/noto. Set CHROMIUM if the executable is outside /usr/bin/chromium.
+
+```sh
+npm ci
+CAPTURE=captures npm test
+```
+
+Playwright checks 320, 390, 768 and 1440 pixel layouts, download and clipboard behavior, sample results, dialogs, screenshot extraction and a generated UPI QR. Axe checks home and parcel results at desktop width. Automated checks do not replace user testing.
+
+For the narrated demo install Piper TTS 1.9.2 and FFmpeg with libx264, place [LJ Speech medium](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium) and its adjacent .onnx.json configuration together, then run python demo.py captures /path/to/en_US-ljspeech-medium.onnx. The walkthrough combines browser captures, local AWS tooling output and synthesized narration.
 
 ## Optional private AWS deployment
 
-Use an authorized sandbox account, review Free Tier limits and possible charges, and ensure the name festishield is unused. Run from the repository root.
+Cloud deployment was not performed. Check costs, Free Tier eligibility and that the function name festishield is unused in your authorized account. From the project root run
 
 ```sh
 python3 build.py
@@ -45,16 +72,16 @@ aws cloudformation deploy --template-file packaged.json --stack-name festishield
 python3 app.py --cloud
 ```
 
-The build embeds detector.py into a CloudFormation Lambda resource. AWS CLI packages the inline source offline. The placeholder bucket argument is unused. Only deploy packaged.json, never the unfilled template.yaml. Deployment creates a role trusted by Lambda with no data access permissions. The caller needs lambda:InvokeFunction on festishield. Stop the server and remove the stack when done.
+The build embeds features, model and detector into the Lambda resource. AWS CLI packages this inline source offline, so the required bucket argument is a placeholder. Only deploy packaged.json. The stack creates a Lambda execution role with no data access grants. The caller needs lambda:InvokeFunction on festishield. Stop the bridge and remove the stack after use.
 
 ```sh
 aws cloudformation delete-stack --stack-name festishield-demo --region ap-south-1
 ```
 
-## Evidence and credits
+Keep the demo bound to loopback. The bridge prints verdicts, uses temporary files for CLI responses and has no scan database. Browser features, local processes and CLI history if enabled can expose data. In cloud mode checked text leaves the device. The demo does not verify sender identity, query reputation databases or authenticate displayed payees.
 
-The CLI tests and packaging ran locally. Chromium passed Playwright checks at 1366 and 390 pixels wide. The Playwright extension verified all six examples through the local AWS CLI bridge. Cloud deployment is untested. Run python3 demo.py with Pillow, FFmpeg with libx264, and Noto Sans installed under /usr/share/fonts/noto to regenerate the silent MP4 from actual CLI output.
+## Research and credits
 
-Design references include [FTC holiday parcel scams](https://consumer.ftc.gov/consumer-alerts/2024/12/scammers-are-delivering-phishing-messages-holiday-season), [NPCI fraud awareness](https://www.npci.org.in/fraud-awareness) and [India's reporting portal](https://cybercrime.gov.in/). All examples are synthetic. OpenAI Codex assisted with research, implementation, tests, documentation and the demo.
-
-External tools used separately include [AWS CLI](https://github.com/aws/aws-cli) and [Playwright](https://github.com/microsoft/playwright) (Apache 2.0), Python (PSF), Pillow (HPND), FFmpeg (GPL-enabled build with x264), Chromium (BSD and third-party licenses) and Noto Sans (SIL OFL). No tool binaries are vendored.
+- [FTC holiday package scams](https://consumer.ftc.gov/consumer-alerts/2024/12/scammers-are-delivering-phishing-messages-holiday-season), [charity verification](https://consumer.ftc.gov/consumer-alerts/2026/11/how-avoid-charity-scams-when-donating-giving-tuesday), [NPCI payment guidance](https://www.npci.org.in/fraud-awareness) and [India's cybercrime portal](https://cybercrime.gov.in/). The six UI samples are fictional.
+- OpenAI Codex assisted with research, implementation, tests, documentation and demo production. OpenAI image generation created the fox illustration. Piper generated speech using the LJ Speech model trained on public domain recordings.
+- Locally bundled Lucide icons and DM Sans, Fraunces and Noto Sans Devanagari fonts include license notices under assets. System and build tools include AWS CLI, Tesseract, ZBar, Python, Pillow, scikit-learn, NumPy, SciPy, Playwright, axe-core, Chromium, qrencode, Piper, Noto Sans and FFmpeg. Tool binaries are not bundled.
