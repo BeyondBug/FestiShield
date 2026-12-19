@@ -33,19 +33,14 @@ scenes = [
         "Here a parcel fee, time pressure, and link combine into a high risk warning. Check the order in your shopping app. The scanner never visits the link.",
     ),
     (
-        "routine",
-        "Compare a routine text",
-        "This ordinary delivery update has few warning signs. We still cannot verify who sent it.",
+        "repeat",
+        "A familiar address",
+        "Choose Watch for seven days. A winter sale uses the same website as the parcel fee. A match is a reason to check again, not proof of fraud.",
     ),
     (
-        "cashback",
-        "A fake reward",
-        "Now a festive cash back offer asks for a payment pin. You never need to enter your pin to receive money.",
-    ),
-    (
-        "qrInput",
-        "Read a QR code",
-        "A payment code can hide the recipient. Our local reader extracts the request without opening a payments app.",
+        "awsLocal",
+        "Private by choice",
+        "This live check reaches the Lambda emulator and Dynamo D B Local. Only keyed fingerprints and expiry metadata enter the local watch table. No message history is stored.",
     ),
     (
         "qrResult",
@@ -75,7 +70,7 @@ scenes = [
     (
         "aws",
         "Build with AWS",
-        "The open source A W S command line tool invokes our local Lambda adapter. We also package the same model and rules with Cloud Formation and test the extracted handler locally. No cloud account is needed for this demo.",
+        "The A W S command line tool packages our Cloud Formation handler and invokes it inside the official Lambda runtime image. Both containers use a private network. The demo needs no cloud credits.",
     ),
     (
         "mobile",
@@ -119,8 +114,8 @@ print(r['step'])""",
         run(["aws", "--version"]).split(" Linux")[0],
         "",
         "1   Browser → local bridge → AWS CLI",
-        "aws lambda invoke --function-name festishield",
-        "--endpoint-url http://127.0.0.1:<local port>",
+        "aws lambda invoke --function-name function",
+        "--endpoint-url http://<private Docker address>:8080",
         "",
         "2   Package the Lambda source and model",
         "aws cloudformation package",
@@ -188,6 +183,10 @@ print(r['step'])""",
                 )
         else:
             pic = Image.open(shots / (shot + ".png")).convert("RGB")
+            if shot in ("awsLocal", "help", "how", "family", "practice"):
+                pic = pic.crop((385, 55, 1055, 945))
+            if shot == "repeat":
+                pic = pic.crop((144, 210, 1296, 945))
             pic.thumbnail((1340, 954), Image.Resampling.LANCZOS)
             im.paste(pic, (1200 - pic.width // 2, 540 - pic.height // 2))
         path = folder / f"{index}.png"
