@@ -108,7 +108,7 @@ const { AxeBuilder } = require("@axe-core/playwright");
           "-c",
           `from PIL import Image,ImageDraw,ImageFont
 im=Image.new('RGB',(980,260),'white')
-ImageDraw.Draw(im).multiline_text((40,45),'Your Christmas parcel is held.\\nPay a fee immediately at\\nhttps://parcel.example',font=ImageFont.truetype('/usr/share/fonts/noto/NotoSans-Regular.ttf',42),fill='black')
+ImageDraw.Draw(im).multiline_text((40,45),'Your Christmas parcel is held.\\nPay a fee immediately at\\nhttps://parcel.example',font=ImageFont.truetype('NotoSans-Regular.ttf',42),fill='black')
 im.save('${temp}/image.png')`,
         ]);
         for (const mode of ["image", "qr"]) {

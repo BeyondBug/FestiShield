@@ -1,0 +1,45 @@
+name: FestiShield checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y tesseract-ocr-eng tesseract-ocr zbar-tools qrencode fonts-noto-core
+          python -m pip install -r requirements.txt pip-audit
+          npm ci --ignore-scripts
+      - name: Audit dependencies
+        run: |
+          npm audit --audit-level=moderate
+          pip-audit -r requirements.txt
+      - name: Verify model, AWS CLI package and request handling
+        run: |
+          aws --version
+          python -m unittest -v
+      - name: Test Chromium workflows and accessibility
+        run: |
+          python app.py &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --retry-connrefused --retry 5 -fsS http://127.0.0.1:8080/ >/dev/null
+          CHROMIUM="$(command -v google-chrome)" npm test
