@@ -25,6 +25,7 @@ class RefundFlow(unittest.TestCase):
                     "We credited your ₹499 refund yesterday.",
                     "Refund of ₹499.00 was credited today.",
                     "Your refund has already been processed.",
+                    "Your ₹499 refund was credited and will appear on your next statement.",
                     "The ₹499 refund is complete.", "See our refund policy."]:
             with self.subTest(msg=msg):
                 result = compare([msg, QR])
@@ -40,7 +41,9 @@ class RefundFlow(unittest.TestCase):
             with self.subTest(msg=msg):
                 self.assertNotEqual(scan(msg)["level"], "High risk")
                 self.assertIsNone(compare([msg, QR])["flow"])
-        self.assertEqual(scan("Never share your OTP. Enter your PIN now.")["level"], "High risk")
+        for msg in ["Never share your OTP. Enter your PIN now.",
+                    "Never share your OTP, send your PIN now."]:
+            self.assertEqual(scan(msg)["level"], "High risk")
 
     def test_unrelated(self):
         result = compare(["Winter refund ₹499 pending", OTHER])

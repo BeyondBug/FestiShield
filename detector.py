@@ -16,7 +16,7 @@ def instructions(text):
     )
     # "Never" can govern several actions within a single clause.
     action = rf"(?:(?:share|send|enter|give|disclose) {secret}|scan (?:a |the |any )?qr(?: code)?|approve (?:a |the )?(?:upi )?payment)"
-    text = re.sub(rf"\b{negative} {action}(?:(?:, ?(?:and |or )?| (?:and|or|nor) ){action})+", " ", text)
+    text = re.sub(rf"\b{negative} {action}(?:, ?{action})*(?:,? (?:and|or|nor) {action})+", " ", text)
     for phrase in (
         rf"\b{secret} (?:kabhi (?:bhi )?)?(?:kisi ko )?share (?:mat|nahi|na) (?:karo|karein|karna)\b",
         r"(?:पिन|ओटीपी) (?:कभी )?साझा (?:न|मत) (?:करें|करना)",
@@ -51,10 +51,14 @@ def credit_context(text):
             part,
         ):
             continue
-        future = re.search(r"\b(?:will|shall|should|would|to be|due|pending|expected|not yet|not|yet to|tomorrow|soon)\b", part)
-        settled = re.search(r"\b(?:credited|complete[d]?|received|processed|deposited|refunded|issued|settled|paid|sent|successful)\b|आ गया है|मिल गया है", part)
+        settled = re.search(r"\b(?:credited|completed?|received|processed|deposited|refunded|issued|settled|paid|sent|successful)\b|आ गया है|मिल गया है", part)
         if re.search(r"\b(?:cancelled|canceled|denied|rejected)\b", part):
             continue
+        # A later promise about a statement must not reopen a completed credit.
+        future = settled and re.search(
+            r"\b(?:will|shall|should|would|to be|due|pending|expected|not|yet to|tomorrow|soon)\b",
+            part[:settled.start()],
+        )
         if not settled or future:
             pending.append(part)
     return " ".join(pending)
