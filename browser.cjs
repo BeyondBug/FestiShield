@@ -96,7 +96,34 @@ const { AxeBuilder } = require("@axe-core/playwright");
         await snap(name);
         await page.keyboard.press("Escape");
       }
+      await click("#practice");
+      await snap("practice");
+      for (const i of [0, 1, 0, 1, 1, 0]) {
+        await page.locator(".choices button").nth(i).click();
+        await click("#content .primary");
+      }
+      assert.match(await page.locator("#content").innerText(), /6 of 6/);
+      await page.keyboard.press("Escape");
       if (width === 1440) {
+        await page.fill(
+          "#msg",
+          "Email person@example.org, OTP 345678, +91 9988776655",
+        );
+        await click("#mask");
+        assert.equal(
+          await page.inputValue("#msg"),
+          "Email [email], OTP [code], [number]",
+        );
+        await page.fill(
+          "#msg",
+          "Urgent: pay a fee at https://shop.example@other.example/path?token=privatevalue",
+        );
+        await check("High risk");
+        assert.match(await page.innerText("#links"), /other\[\.\]example/);
+        assert(!(await page.innerText("#links")).includes("privatevalue"));
+        assert((await page.locator("#evidence mark").count()) >= 2);
+        await click("#again");
+        assert.equal(await page.innerText("#evidence"), "");
         execFileSync("qrencode", [
           "-s",
           "10",
