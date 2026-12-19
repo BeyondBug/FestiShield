@@ -2,12 +2,12 @@ import json, subprocess, tempfile, os, threading, sys
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from detector import handler
-from extract import extract
 import mimetypes
 
 cloud = "--cloud" in sys.argv
 aws_local = "--aws-local" in sys.argv
-if aws_local and cloud:
+lite = "--lite" in sys.argv
+if sum((aws_local, cloud, lite)) > 1:
     raise SystemExit("Select either local or cloud execution.")
 endpoint = None
 slots = threading.BoundedSemaphore(4)
@@ -77,7 +77,7 @@ class Server(BaseHTTPRequestHandler):
                 if cloud
                 else b"AWS LOCAL"
                 if aws_local
-                else b"LOCAL MODE",
+                else b"TEXT ONLY" if lite else b"LOCAL MODE",
             ),
             html=True,
         )
@@ -98,6 +98,10 @@ class Server(BaseHTTPRequestHandler):
                 ):
                     return self.send({}, 403)
                 if self.path in ("/extract/qr", "/extract/image"):
+                    if lite:
+                        return self.send({"error": "Paste text in text-only mode."}, 409)
+                    from extract import extract
+
                     if not 0 < n <= 6000000 or self.headers.get_content_type() not in (
                         "image/png",
                         "image/jpeg",
@@ -170,6 +174,9 @@ class Server(BaseHTTPRequestHandler):
                 ):
                     raise ValueError
                 data = {"message": event["message"]}
+            if lite:
+                with slots:
+                    return self.send(handler(data, None))
             with invocations, tempfile.TemporaryDirectory() as d:
                 outfile = d + "/result"
                 args = [
@@ -243,7 +250,7 @@ if __name__ == "__main__":
         from local_stack import local_endpoint
 
         endpoint = local_endpoint()
-    elif not cloud:
+    elif not cloud and not lite:
         runtime = ThreadingHTTPServer(("127.0.0.1", 0), Server)
         threading.Thread(target=runtime.serve_forever, daemon=True).start()
     print("http://127.0.0.1:8080", flush=True)
