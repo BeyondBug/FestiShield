@@ -6,7 +6,7 @@ During winter sales, a refund message and a payment QR can each look routine. To
 
 Check two to five related items in one scan, see which details changed, and inspect every warning. The app compares payment direction, amounts, recipients and repeated destinations. It also reads screenshots and QR codes locally, generates English and Hindi advice cards, and offers practice cases and five recovery checklists.
 
-The scanner combines rules with logistic regression trained on 4,109 historical SMS texts. On a separate 1,028-message test split the classifier detected 109 of 124 spam messages and flagged one ordinary message. This measures SMS spam only. We do not claim accuracy for modern fraud.
+FestiShield combines two compact local models with rules. On 642 held-out multilingual texts, phishing misses fell from 57 to 9 and ordinary messages sent to review fell from 81 to 12. Of 247 phishing examples, 102 reached High risk. One promotion also received High risk. The sample comes from the same dataset as the multilingual training split. See the [evaluation](docs/MULTILINGUAL.md) for limits and sources.
 
 A parcel scam and a holiday sale can reuse a website. With permission, FestiShield remembers a keyed fingerprint for seven days and flags a repeat, without saving messages or raw addresses. A match is a reminder to verify the seller.
 
@@ -25,3 +25,15 @@ Consult the [official overview](https://www.wemakedevs.org/aws/winter), [rules u
 - AWS open source qualifies locally. Start on Free Tier if using cloud and request credits if needed. Judging covers seasonal impact, AWS use, usability, execution and video. Judges only see submitted work. Decisions are final. Scores are private.
 - Publish the repository with its original history. Upload the under-three-minute MP4 to YouTube as unlisted or public. Test both links while signed out. Include the short writeup and submit once via Winter Hacks. Verify registered contact details for prize notifications.
 - Eight credit prizes total $10,000, with $3,000 for first and $1,000 each for seven others. Amazon interview consideration is separate. Up to ten eligible 2027 or 2028 students may advance. Section 06 requires verification before the event for this path. Check with organizers if verified later. Additional degree, disciplinary, hiring, availability and response-window conditions apply. No interview, employment, relocation or sponsorship guarantee. Terms may change.
+
+## Judge walkthrough
+
+Use [the event criteria](https://www.wemakedevs.org/aws/winter) and [submission rules](https://www.wemakedevs.org/aws/winter/rules) alongside the [2 minute 51 second demo](docs/FestiShield.mp4).
+
+| Criterion | Evidence to check | Remaining limitation |
+| --- | --- | --- |
+| Seasonal impact | Try the ₹499 winter refund. Inspect both items individually and trace the outgoing payment. | The checker cannot verify a merchant or stop a transaction. |
+| AWS use | Open AWS local tools. Save an example destination, reload, detect it in a different offer and forget it. | Lambda emulation and DynamoDB Local leave production permissions and scaling untested. |
+| Design and usability | Open the bilingual family card and check that amounts and addresses are absent. Try the narrow mobile view. | Automated layout and accessibility checks need follow-up with real families. |
+| Execution | Run the 44 synthetic checks and the separate QR, OCR, isolation and retention tests in README. | The synthetic cases guided tuning. The historical SMS dataset measures spam detection only. |
+| Video | The opening interaction shows the refund contradiction. A second example compares replacement QR codes. Later scenes show private watch, recovery and AWS tooling. | The edited walkthrough uses timed browser captures and synthesized speech. The final YouTube link still needs publication. |

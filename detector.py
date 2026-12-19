@@ -1,19 +1,56 @@
 import re, unicodedata
 from urllib.parse import urlsplit, parse_qs
 from sms_model import sms_vote
+from language_weights import language_score
 
 
 def instructions(text):
     """Remove specific safety phrases, keeping subsequent instructions intact."""
     secret = r"(?:(?:your |a |an )?(?:upi )?(?:otp|pin|password|passcode|cvv)\b)"
+    negative = r"(?:never|do not|don.t|do not need to|don.t need to|do not ask you to|won.t ask you to)"
     for phrase in (
+        rf"\b{secret} (?:kabhi (?:bhi )?)?(?:kisi ko )?share (?:mat|nahi|na) (?:karo|karein|karna)\b",
+        r"(?:पिन|ओटीपी) (?:कभी )?साझा (?:न|मत) (?:करें|करना)",
+        r"\bscan (?:kabhi )?(?:mat|nahi|na) (?:karo|karein|karna)\b",
+        r"स्कैन (?:कभी )?(?:न|मत) (?:करें|करना)",
+        rf"{negative} (?:give|tell|disclose|enter|share|send) (?:anyone |us |me )?{secret}",
+        rf"{negative} (?:give (?:anyone )?remote access|install (?:this|our|the) app|send (?:a )?(?:photo|picture) of the code)",
+        rf"{negative} scan (?:a |the )?qr(?: code)?",
+        r"no (?:additional |delivery |shipping )?(?:fee|charge|advance payment)\b",
+        r"\b(?:fee|charge) (?:is |was |has been )?(?:already )?paid\b",
+        r"(?:पिन|ओटीपी) (?:न|मत) (?:डालें|भेजें|बताएं|दें)",
         rf"(?:never|do not|don.t) (?:share|enter|send) {secret}(?:(?:, | or | and ){secret})*",
         rf"no {secret} (?:is )?(?:needed|required)",
         rf"{secret} (?:is )?not (?:needed|required)",
-        r"(?:never|do not|don.t) scan (?:a |the )?qr(?: code)?",
     ):
         text = re.sub(phrase, " ", text)
     return text
+
+
+def credit_claim(text):
+    """Look for an outstanding credit in prose, never in URI fields."""
+    text = re.sub(r"(?:https?://|upi://|www\.)\S+", " ", text.lower())
+    # Periods in currency abbreviations and decimal amounts are not sentence breaks.
+    text = re.sub(r"\brs\.(?=\s*\d)|(?<=\d)\.(?=\d)", " ", text)
+    text = re.sub(r"\b(?:no |without |non[- ]?)(?:cash ?back|refunds?)\b", " ", text)
+    text = re.sub(
+        r"\b(?:refund|cash ?back)\b[^.!?;।\n]{0,32}(?<!not )(?<!not yet )(?<!never )\b(?:credited|completed|received|processed|cancelled)\b",
+        " ",
+        text,
+    )
+    text = re.sub(r"रिफ़?ंड (?:आ गया है|मिल गया है)", " ", text)
+    for sentence in re.split(r"[.!?;।\n]|\bbut\b", text):
+        if re.search(
+            r"(?:never|do not|don.t|no upi pin|not required|no need|not eligible|cannot)",
+            sentence,
+        ):
+            continue
+        if re.search(
+            r"\b(?:refund|cash ?back|receive money|paisa (?:wapas )?milega|paise (?:wapas )?milenge)\b|रिफ़?ंड|कैशबैक|(?:पैसे|वापस) मिलेंगे",
+            sentence,
+        ):
+            return True
+    return False
 
 
 def scan(raw):
@@ -48,7 +85,7 @@ def scan(raw):
                     "Look up the organisation independently and confirm its donation channel.",
                 ),
                 (
-                    "cashback|refund|upi|रिफंड|कैशबैक",
+                    "cashback|refund|upi|रिफ़?ंड|कैशबैक|पैसे प्राप्त|पैसे पाने|वापस मिलेंगे|paise paane|paisa wapas",
                     "Digital payment",
                     "Check your bank app directly. Receiving money does not require a UPI PIN.",
                 ),
@@ -69,7 +106,21 @@ def scan(raw):
     )
     actionable = instructions(s)
     flag(
-        r"(?<!never )(?<!not )\b(?:send|share|enter|reply with) (?:your |the )?(?:verification |login |security )?code\b.{0,45}\b(?:refund|bank|account|cashback|verification)\b",
+        r"(?:ওটিপি|পিন|পাসওয়ার্ড|otp|pin|password)\s*(?:টি\s*)?(?:দিন|বলুন|পাঠান|শেয়ার করুন|পাঠিয়ে দিন|pathan|din|bolun|share korun)(?![a-z]|\s+না)",
+        "Request for a private code",
+        "Keep one-time codes and payment PINs private, even if the sender claims to be support.",
+        6,
+        actionable,
+    )
+    flag(
+        r"(?:টাকা পেতে|রিফান্ড পেতে|ক্যাশব্যাক পেতে|taka pete).{0,40}(?:স্ক্যান করুন|scan korun|পিন দিন)(?!\s+না)",
+        "Payment disguised as a credit",
+        "Do not approve an outgoing payment to receive money.",
+        6,
+        actionable,
+    )
+    flag(
+        r"(?<!never )(?<!not )\b(?:send|share|enter|reply with) (?:your |the )?(?:verification |login |security |(?:six|6)[ -]digit )?code\b.{0,45}\b(?:refund|bank|account|cashback|verification)\b",
         "Verification code request",
         "Only use a verification code for an action you started. Do not send it to a caller or message sender.",
         6,
@@ -78,7 +129,7 @@ def scan(raw):
     secret = re.search(r"\b(?:otp|cvv|password|pin|passcode)\b|ओटीपी|पिन", actionable)
     if secret:
         request = re.search(
-            r"\b(?:send|share|enter|provide|reply|verify|receive|claim|refund|daalo|bhejo|batao)\b|भेज|बताओ|डाल",
+            r"\b(?:send|tell|give|disclose|share|enter|provide|reply|verify|receive|claim|refund|daalo|bhejo|batao)\b|भेज|बताओ|डाल",
             actionable,
         )
         if request or not re.search(
@@ -97,6 +148,7 @@ def scan(raw):
         "Payment request",
         "An unexpected payment can be a way to collect money or card details.",
         4 if context in ("Parcel delivery", "Gift or prize") else 3,
+        actionable,
     )
     flag(
         r"\burgent\w*|immediately|last chance|expires?|within \d+|right now|तुरंत|अभी|abhi",
@@ -136,19 +188,21 @@ def scan(raw):
         1,
     )
     flag(
-        r"\.apk\b|install (?:this|our|the) app|screen shar(?:ing|e)|remote access",
+        r"\.apk\b|install (?:this|our|the) app(?! from (?:the )?(?:official )?(?:app store|play store|google play))|screen shar(?:ing|e)|remote access",
         "Device access",
         "Do not install files or share your screen on request.",
         6,
+        actionable,
     )
     flag(
-        r"gift card (?:number|code|pin)|scratch (?:the )?card|send (?:a )?(?:photo|picture) of the code",
+        r"gift cards?.{0,42}(?:send|share|text|forward).{0,18}codes?\b|gift card (?:number|code|pin)|scratch (?:the )?card|send (?:a )?(?:photo|picture) of the code",
         "Gift card code",
         "Anyone who has a redemption code may spend the balance.",
         6,
+        actionable,
     )
     flag(
-        r"(?:claim|receive|get|collect|refund|cashback).{0,48}(?:scan|approve|upi pin)|(?:scan|approve).{0,48}(?:refund|receive|cashback|reward)|(?:रिफंड|कैशबैक|पैसे पाने).{0,45}(?:स्कैन|पिन)(?! (?:न|मत))",
+        r"(?:claim|receive|get|collect|refund|cashback).{0,48}(?:scan|approve|upi pin)|(?:scan|approve).{0,48}(?:refund|receive|cashback|reward)|(?:रिफ़?ंड|कैशबैक|पैसे पाने|पैसे प्राप्त करने|paise paane).{0,45}(?:स्कैन|पिन|\bscan\b)(?! (?:न|मत))",
         "Payment disguised as a credit",
         "Scanning a payment QR and entering your UPI PIN sends money. A credit does not require your PIN.",
         6,
@@ -203,6 +257,13 @@ def scan(raw):
         payment = {
             k: safe_field(query.get(k, [""])[0]) for k in ("pa", "pn", "am", "cu")
         }
+        if payment["pa"] and credit_claim(s):
+            flag(
+                "upi://pay",
+                "Credit paired with a payment request",
+                "A UPI payment instruction sends money out if approved. Never approve it to collect a credit.",
+                6,
+            )
         if payment["pa"]:
             flag(
                 "upi://pay",
@@ -241,6 +302,37 @@ def scan(raw):
         except ValueError:
             pass
     model = "Not applicable" if upi and upi[0] == raw.strip() else sms_vote(s)
+    score = None if upi else language_score(s)
+    bengali = len(re.findall(r"[অ-হ]", prose)) >= 4
+    supported = score is not None and (bengali or len(re.findall("[a-z]", prose)) >= 10)
+    signs = {hit["title"] for hit in hits}
+    # A classifier vote alone cannot establish a scam. Require an action and
+    # a separate link or payment signal for the stronger warning.
+    action = re.search(
+        r"\b(?:click|verify|unlock|redeem|claim|login|update|confirm|register|apply|collect|visit|log in|activate|signin|reset|korun|koren)\b|ক্লিক|যাচাই|লগইন|আপডেট|নিশ্চিত|করুন|লিংকে|প্রবেশ",
+        prose,
+    )
+    linked_action = action and signs.intersection(
+        {"External link", "Payment request", "Direct payment route"}
+    )
+    intent = re.search(
+        r"\b(?:account|bank|wallet|card|bonus|reward|refund|prize|winner|won|suspended|blocked|password|login|verify|payment|parcel|delivery|fee|loan|cash|kyc|bkash|nagad|taka|otp|pin|gift|claim)\b"
+        r"|ব্যাংক|অ্যাকাউন্ট|একাউন্ট|কার্ড|ঋণ|বিকাশ|নগদ|টাকা|পুরস্কার|লটারি|পাসওয়ার্ড|বোনাস|লগইন|ওটিপি|যাচাই",
+        prose,
+    )
+    suspicious = supported and score >= (0.3 if signs or intent or bengali else 1.5)
+    if suspicious:
+        strong = bool(linked_action and intent and score >= 1.5)
+        hits.append(dict(
+            title="Suspicious request" if strong else "Possible phishing language",
+            quote=action[0] if strong else "Multilingual classifier",
+            why=(
+                "The message asks you to act through a link or payment route and resembles phishing texts. Open the official app independently."
+                if strong else
+                "The wording resembles multilingual phishing examples. Confirm the request through a contact you already know."
+            ),
+            points=5 if strong else 1,
+        ))
     if model == "Scam-like":
         hits.append(
             dict(
@@ -251,6 +343,10 @@ def scan(raw):
             )
         )
     total = sum(h["points"] for h in hits)
+    if model == "Limited vocabulary" and bengali and supported:
+        model = "Multilingual check"
+    if suspicious and model != "Scam-like":
+        model = "Possible phishing"
     return dict(
         level="High risk"
         if total >= 6
