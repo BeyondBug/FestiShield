@@ -258,6 +258,10 @@ def scan(raw):
 
 def handler(event, context):
     try:
+        if "messages" in event:
+            from linked import compare
+
+            return compare(event["messages"])
         return scan(event.get("message"))
-    except (ValueError, AttributeError):
+    except (ValueError, AttributeError, TypeError):
         return {"error": "Enter 1–4,000 characters."}

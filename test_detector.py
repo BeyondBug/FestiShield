@@ -58,6 +58,8 @@ class Tests(unittest.TestCase):
         scope = {}
         exec(code, scope)
         self.assertEqual(scope["scan"]("Claim reward"), scan("Claim reward"))
+        pair = {"messages": ["Winter cashback ₹99", "upi://pay?pa=demo@ybl&am=99"]}
+        self.assertEqual(scope["handler"](pair, None), handler(pair, None))
         compile(code, "index.py", "exec")
 
     def test_local_invocation(self):

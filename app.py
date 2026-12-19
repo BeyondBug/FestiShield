@@ -127,12 +127,30 @@ class Server(BaseHTTPRequestHandler):
                 "localhost:8080",
             ):
                 raise ValueError
-            if (
-                not isinstance(event, dict)
-                or not isinstance(event.get("message"), str)
-                or len(event["message"]) > 4000
-            ):
+            if not isinstance(event, dict):
                 raise ValueError
+            if "messages" in event:
+                messages = event["messages"]
+                if (
+                    not isinstance(messages, list)
+                    or not 2 <= len(messages) <= 5
+                    or not all(isinstance(m, str) and m.strip() for m in messages)
+                    or sum(map(len, messages)) > 4000
+                ):
+                    return self.send(
+                        {
+                            "error": "Enter 2–5 items with up to 4,000 characters in total."
+                        },
+                        400,
+                    )
+                data = {"messages": messages}
+            else:
+                if (
+                    not isinstance(event.get("message"), str)
+                    or len(event["message"]) > 4000
+                ):
+                    raise ValueError
+                data = {"message": event["message"]}
             with slots, tempfile.TemporaryDirectory() as d:
                 outfile = d + "/result"
                 args = [
@@ -168,7 +186,7 @@ class Server(BaseHTTPRequestHandler):
                 )
                 subprocess.run(
                     args,
-                    input=json.dumps({"message": event["message"]}).encode(),
+                    input=json.dumps(data).encode(),
                     capture_output=True,
                     check=True,
                     timeout=12,

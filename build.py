@@ -3,8 +3,10 @@ import subprocess, pathlib
 source = (
     "\n".join(
         pathlib.Path(f).read_text()
-        for f in ["features.py", "sms_model.py", "detector.py"]
+        for f in ["features.py", "sms_model.py", "detector.py", "linked.py"]
     )
+    .replace("from linked import compare", "")
+    .replace("from detector import scan, instructions", "")
     .replace("from features import features", "")
     .replace("from sms_model import sms_vote", "")
 )

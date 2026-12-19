@@ -1,0 +1,102 @@
+"""Compare user-selected items only. No cross-user lookups or persistent state."""
+
+from collections import defaultdict
+from decimal import Decimal
+import re
+import unicodedata
+from detector import scan, instructions
+
+LEVELS = ("Few indicators", "Review carefully", "High risk")
+AMOUNT = re.compile(r"(?:₹|\brs\.?|\binr)\s*(\d[\d,]*(?:\.\d{1,2})?)(?![\d.])", re.I)
+HANDLE = re.compile(r"[\w.+-]+@(?:ok\w+|ybl|paytm|ibl|axl|upi|apl)\b", re.I)
+CREDIT = re.compile(
+    r"\b(?:refund|cashback|cash back|receive money|paisa milega|paise milenge)\b|रिफंड|कैशबैक|पैसे मिलेंगे"
+)
+
+
+def compare(messages):
+    if (
+        not isinstance(messages, list)
+        or not 2 <= len(messages) <= 5
+        or not all(isinstance(m, str) and m.strip() for m in messages)
+        or sum(map(len, messages)) > 4000
+    ):
+        raise ValueError
+    items = [scan(m) for m in messages]
+    index = defaultdict(set)
+    credits = []
+    payments = []
+    amounts = {}
+    claims = {}
+    findings = []
+
+    def note(title, why, refs, severity):
+        findings.append(
+            dict(title=title, why=why, refs=sorted(set(refs)), severity=severity)
+        )
+
+    for i, (msg, item) in enumerate(zip(messages, items), 1):
+        value = unicodedata.normalize("NFKC", msg).lower()
+        pay = item["payment"]
+        for host in item["hosts"]:
+            index["Link host", host.rstrip(".")].add(i)
+        if pay:
+            if pay["pa"]:
+                index["UPI address", pay["pa"].casefold()].add(i)
+                payments.append(i)
+            continue
+        handles = set(HANDLE.findall(value))
+        claims[i] = handles
+        for handle in handles:
+            index["UPI address", handle].add(i)
+        if CREDIT.search(instructions(value)) and not re.search(
+            r"(?:never|do not|no upi pin|not required|already credited|has been credited)",
+            value,
+        ):
+            credits.append(i)
+        amounts[i] = set(
+            Decimal(x.replace(",", "")) for x in AMOUNT.findall(value) if len(x) < 20
+        )
+    if credits and payments:
+        note(
+            "A promised credit leads to a payment",
+            "One item mentions money coming in. The UPI request would send money out if approved. Do not approve it to receive a refund.",
+            credits + payments,
+            2,
+        )
+    for p in payments:
+        payment = items[p - 1]["payment"]
+        if payment["am"]:
+            price = Decimal(payment["am"])
+            for i, values in amounts.items():
+                if len(values) == 1 and price not in values:
+                    note(
+                        "Different amounts",
+                        f"Item {i} mentions ₹{next(iter(values))}. Item {p} requests ₹{price}. Check the amount with the sender independently.",
+                        [i, p],
+                        1,
+                    )
+        for i, handles in claims.items():
+            if len(handles) == 1 and payment["pa"].casefold() not in handles:
+                note(
+                    "Different UPI recipients",
+                    f"The address in item {i} differs from the recipient in item {p}. Confirm the recipient through a known contact.",
+                    [i, p],
+                    1,
+                )
+    groups = [
+        dict(kind=k, value=v, refs=sorted(refs))
+        for (k, v), refs in index.items()
+        if len(refs) > 1
+    ]
+    if groups:
+        note(
+            "Repeated destination",
+            "The same host or UPI address appears more than once. This can also happen with legitimate services. It does not establish who sent the messages.",
+            [n for g in groups for n in g["refs"]],
+            1,
+        )
+    rank = max(
+        [LEVELS.index(i["level"]) for i in items] + [f["severity"] for f in findings]
+    )
+    return dict(items=items, level=LEVELS[rank], findings=findings, groups=groups[:10])
