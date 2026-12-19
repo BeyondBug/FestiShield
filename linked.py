@@ -7,7 +7,7 @@ import unicodedata
 from detector import scan, instructions
 
 LEVELS = ("Few indicators", "Review carefully", "High risk")
-AMOUNT = re.compile(r"(?:₹|\brs\.?|\binr)\s*(\d[\d,]*(?:\.\d{1,2})?)(?![\d.])", re.I)
+AMOUNT = re.compile(r"(?:₹|\brs\.?|\binr)\s*(\d[\d,]*(?:\.\d{1,2})?)(?!\d|\.\d)", re.I)
 HANDLE = re.compile(r"[\w.+-]+@(?:ok\w+|ybl|paytm|ibl|axl|upi|apl)\b", re.I)
 CREDIT = re.compile(
     r"\b(?:refund|cashback|cash back|receive money|paisa milega|paise milenge)\b|रिफंड|कैशबैक|पैसे मिलेंगे"
@@ -99,4 +99,21 @@ def compare(messages):
     rank = max(
         [LEVELS.index(i["level"]) for i in items] + [f["severity"] for f in findings]
     )
-    return dict(items=items, level=LEVELS[rank], findings=findings, groups=groups[:10])
+    flow = None
+    if payments and credits:
+        incoming = credits[0]
+        outgoing = payments[0]
+        stated = amounts[incoming]
+        flow = {
+            "incoming": incoming,
+            "outgoing": outgoing,
+            "promised": str(next(iter(stated))) if len(stated) == 1 else None,
+            "requested": items[outgoing - 1]["payment"]["am"] or None,
+        }
+    return dict(
+        items=items,
+        level=LEVELS[rank],
+        findings=findings,
+        groups=groups[:10],
+        flow=flow,
+    )
