@@ -1,0 +1,4 @@
+{
+  "version": 2,
+  "rewrites": [{ "source": "/scan", "destination": "/api/scan" }]
+}

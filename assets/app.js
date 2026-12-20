@@ -34,7 +34,7 @@ const advice = [
   "An order update without links or demands can be routine. Verify it directly if you were not expecting an order.",
 ];
 const cloud = document.body.dataset.runtime === "AWS LAMBDA";
-const textOnly = document.body.dataset.runtime === "TEXT ONLY";
+const textOnly = ["TEXT ONLY", "HOSTED TEXT"].includes(document.body.dataset.runtime);
 const msg = $("msg"),
   check = $("check");
 let mode = "text",
@@ -88,7 +88,7 @@ function tab(next) {
     mode === "text"
       ? cloud
         ? "Text goes to AWS Mumbai. Remove personal details and codes."
-        : "Remove personal details and codes before checking."
+        : document.body.dataset.runtime === "HOSTED TEXT" ? "Text is sent to Vercel for scanning. Remove personal details and codes." : "Remove personal details and codes before checking."
       : "Images stay on this device. Review extracted text before checking.";
 }
 document
@@ -96,7 +96,7 @@ document
   .forEach((b) => (b.onclick = () => tab(b.dataset.mode)));
 $("runtime").textContent = cloud ? "AWS Mumbai" : "On this device";
 if (textOnly) {
-  $("runtime").textContent = "Local text only";
+  $("runtime").textContent = document.body.dataset.runtime === "HOSTED TEXT" ? "Hosted text scan" : "Local text only";
   document.querySelectorAll('[data-mode]:not(#text)').forEach(b => b.hidden = true);
   $("compare").querySelector("small").textContent = "Compare texts or pasted UPI requests";
   document.querySelector("#caseEditor .casePanel > p").textContent =
@@ -202,12 +202,12 @@ document.querySelectorAll("[data-dialog]").forEach((b) => {
     if (key === "help") startRecovery();
     if (key === "how")
       $("privacyText").textContent =
-        "Images are read locally. " +
+        (document.body.dataset.runtime === "HOSTED TEXT" ? "Text is sent to Vercel for scanning. Remove personal details and codes." : "Images are read locally. ") +
         (cloud
           ? "Checked text is sent to AWS Lambda in Mumbai."
           : document.body.dataset.runtime === "AWS LOCAL"
             ? "The AWS CLI invokes a local Lambda emulator. Only destinations you choose to remember are stored as keyed fingerprints in DynamoDB Local for seven days."
-            : "Text is processed on this device through the AWS CLI and a local Lambda adapter.") +
+            : document.body.dataset.runtime === "HOSTED TEXT" ? "" : "Text is processed on this device through the AWS CLI and a local Lambda adapter.") +
         " The app keeps no scan history.";
     iconize();
     $("modal").showModal();
