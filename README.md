@@ -89,7 +89,7 @@ Use redacted examples. Never paste a real password, PIN or OTP.
 1. Open **Practice** and work through six short decisions. Each answer includes an explanation.
 2. Open **Get help** to see what to do after sharing a code or sending money. Closing the dialog clears the checklist. FestiShield does not file a report.
 
-## Screenshots
+## Running Outcomes
 
 The following captures come from the running app. [See the phone layout](docs/mobile.webp).
 
